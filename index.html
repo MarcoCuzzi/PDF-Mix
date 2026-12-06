@@ -291,7 +291,7 @@ async function addFiles(files){
       const si=sources.push({name:f.name,buf,doc:null,lib:null,enc:false})-1;
       try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted}catch(e){}
       let doc=null,n;
-      try{doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;n=doc.numPages;sources[si].doc=doc}
+      try{doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;n=doc.numPages;sources[si].doc=doc}
       catch(e){n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount()}
       const mine=[];if(!committed){commit();committed=true}
       for(let i=1;i<=n;i++){const p={id:++uid,src:si,n:i,rot:0};pages.push(p);mine.push(p)}
@@ -409,7 +409,7 @@ async function showPreview(bytes,name,count,raster){
   pv.onclick=e=>{if(e.target===pv)closePv()};
   $("#pok").onclick=()=>{saveBytes(bytes,name);closePv();toast("Fatto! PDF pronto ✦")};
   try{
-    const doc=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+    const doc=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
     for(let i=1;i<=doc.numPages;i++){
       if(tok!==pvTok)return;
       const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(3,420/v0.width)});
