@@ -3,6 +3,9 @@ const $=s=>document.querySelector(s);
 const BW=150,BH=190;
 let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
+/* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
+let PW=null;try{PW=new pdfjsLib.PDFWorker()}catch(e){}
+const pdfOpen=data=>pdfjsLib.getDocument(PW&&!PW.destroyed?{data,isEvalSupported:false,worker:PW}:{data,isEvalSupported:false}).promise;
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
 function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
@@ -16,15 +19,45 @@ async function addFiles(files){
       const si=sources.push({name:f.name,buf,doc:null,lib:null,enc:false})-1;
       try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted}catch(e){}
       let doc=null,n;
-      try{doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;n=doc.numPages;sources[si].doc=doc}
+      try{doc=await pdfOpen(new Uint8Array(buf.slice(0)));n=doc.numPages;sources[si].doc=doc}
       catch(e){n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount()}
       const mine=[];if(!committed){commit();committed=true}
       for(let i=1;i<=n;i++){const p={id:++uid,src:si,n:i,rot:0};pages.push(p);mine.push(p)}
       render();
-      if(doc)for(const p of mine)await thumb(doc,p);
+      if(doc)tqAdd(doc,mine);
     }catch(e){toast(`Non riesco a leggere «${f.name}» (protetto o danneggiato?)`)}
   }
 }
+/* coda delle miniature: più worker in parallelo (uno per core, max 3), prima quelle visibili */
+const NW=Math.max(1,Math.min(3,navigator.hardwareConcurrency||2)),TQ=[],SLOT=[];
+function poolW(k){if(k===0)return PW;if(!SLOT[k])SLOT[k]={};if(SLOT[k].w===undefined){try{SLOT[k].w=new pdfjsLib.PDFWorker()}catch(e){SLOT[k].w=null}}return SLOT[k].w}
+function srcDoc(src,k){
+  const S=sources[src];if(k===0||!S.buf)return Promise.resolve(S.doc);
+  S.tdocs=S.tdocs||[];
+  if(!S.tdocs[k]){const w=poolW(k);S.tdocs[k]=w?pdfjsLib.getDocument({data:new Uint8Array(S.buf.slice(0)),isEvalSupported:false,worker:w}).promise.catch(()=>S.doc):Promise.resolve(S.doc)}
+  return S.tdocs[k];
+}
+function tqAdd(doc,ps){for(const p of ps)TQ.push(p);tqPump()}
+function tqPick(k){
+  const H=innerHeight,Wd=innerWidth,vis=new Set();
+  for(const el of document.querySelectorAll("#grid .pg")){const r=el.getBoundingClientRect();if(r.bottom>-150&&r.top<H+300&&r.right>-150&&r.left<Wd+300)vis.add(+el.dataset.id)}
+  const ok=p=>k===0||sources[p.src].buf.byteLength<80e6;
+  let i=TQ.findIndex(p=>ok(p)&&vis.has(p.id));if(i<0)i=TQ.findIndex(ok);return i;
+}
+function tqPump(){
+  for(let k=0;k<NW;k++){
+    SLOT[k]=SLOT[k]||{};
+    while(!SLOT[k].busy&&TQ.length){
+      const i=tqPick(k);if(i<0)break;
+      const[p]=TQ.splice(i,1),key=p.src+":"+p.n;if(TH[key])continue;
+      TH[key]={w:0,h:0};SLOT[k].busy=1;
+      srcDoc(p.src,k).then(d=>thumb(d||sources[p.src].doc,p)).finally(()=>{SLOT[k].busy=0;tqPump()});
+    }
+  }
+  /* finite le miniature, le copie extra dei PDF nei worker non servono più: libera memoria */
+  if(!TQ.length&&SLOT.every(x=>!x||!x.busy))for(const S of sources){if(!S.tdocs)continue;for(const d of S.tdocs.slice(1))d&&d.then(x=>{if(x&&x!==S.doc)x.destroy().catch(()=>{})});S.tdocs=null}
+}
+let tqS;addEventListener("scroll",()=>{clearTimeout(tqS);tqS=setTimeout(tqPump,80)},{passive:true});
 async function thumb(doc,p){
   try{
     const pg=await doc.getPage(p.n),v0=pg.getViewport({scale:1}),sc=Math.min(300/v0.width,380/v0.height),v=pg.getViewport({scale:sc});
@@ -180,9 +213,9 @@ window.addEventListener("keydown",e=>{
   if(k==="z"&&!e.shiftKey){e.preventDefault();undo()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();redo()}
 });
 
-let pvTok=0;
+let pvTok=0,pvDoc=null;
 function saveBytes(bytes,name){const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-function closePv(){pvTok++;$("#pv").classList.add("hide");$("#pbody").innerHTML=""}
+function closePv(){pvTok++;if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}$("#pv").classList.add("hide");$("#pbody").innerHTML=""}
 window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#pv").classList.contains("hide"))closePv()});
 async function showPreview(bytes,name,count,raster){
   const tok=++pvTok,pv=$("#pv"),body=$("#pbody");
@@ -192,7 +225,7 @@ async function showPreview(bytes,name,count,raster){
   pv.onclick=e=>{if(e.target===pv)closePv()};
   $("#pok").onclick=()=>{saveBytes(bytes,name);closePv();toast("Fatto! PDF pronto ✦")};
   try{
-    const doc=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+    const doc=pvDoc=await pdfOpen(bytes.slice());
     for(let i=1;i<=doc.numPages;i++){
       if(tok!==pvTok)return;
       const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(3,420/v0.width)});
