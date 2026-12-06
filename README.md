@@ -38,6 +38,21 @@ git clone https://github.com/MarcoCuzzi/pdf-mix.git
 ```
 
 
+## 🗂️ Struttura dei file
+
+```
+index.html          pagina e struttura dell'interfaccia
+css/style.css       stile (temi chiaro/scuro, font)
+js/app.js           codice dell'app
+lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)
+fonts/              font Caveat e Space Mono (woff2) e relative licenze OFL
+_headers            cache lunga su Cloudflare Pages per librerie e font
+```
+
+Nessun passaggio di build: i file vengono pubblicati così come sono.
+Per aggiornare pdf.js cambia il numero di versione nel nome dei file in `lib/`
+e nei riferimenti in `index.html` e `js/app.js`, così i browser scaricano la versione nuova.
+
 ## ⚖️ Licenza e Proprietà Intellettuale
 Copyright © 2026 Marco Cuzzi (Github: @MarcoCuzzi). Tutti i diritti riservati.
 

@@ -1,0 +1,6 @@
+/lib/pdf-3.11.174.min.js
+  Cache-Control: public, max-age=31536000, immutable
+/lib/pdf.worker-3.11.174.min.js
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
