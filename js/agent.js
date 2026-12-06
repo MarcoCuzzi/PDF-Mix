@@ -1,0 +1,124 @@
+/* PDF·MIX — strumenti per agenti IA.
+   Gli stessi strumenti sono offerti in due modi:
+   - WebMCP (navigator.modelContext), lo standard in arrivo nei browser per gli agenti;
+   - window.pdfmix, per gli agenti che possono eseguire JavaScript nella pagina.
+   Regole: i file restano nel browser; gli strumenti restituiscono solo informazioni
+   sulla struttura (nomi, numeri di pagina, rotazioni), mai il contenuto delle pagine.
+   Le azioni passano da guard(): in modalità insicuro l'utente deve confermarle.
+   Lo scaricamento del PDF finale resta sempre un clic dell'utente nell'anteprima. */
+(()=>{
+"use strict";
+
+const ok=(text,data)=>({content:[{type:"text",text:data===undefined?text:text+"\n"+JSON.stringify(data,null,1)}]});
+const fail=text=>({content:[{type:"text",text:"Errore: "+text}],isError:true});
+const pos=(v,max=pages.length)=>{const n=Number(v);if(!Number.isInteger(n)||n<1||n>max)throw new Error(`posizione ${v} non valida: le pagine vanno da 1 a ${max}`);return n-1};
+const needPages=()=>{if(!pages.length)throw new Error("non ci sono pagine: l'utente deve prima aggiungere dei PDF (pulsante «Aggiungi PDF» o trascinandoli nella pagina)")};
+const unsure=()=>!!(typeof S!=="undefined"&&S.unsure);
+/* esegue un'azione attraverso la conferma dell'app (se attiva) */
+const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un assistente IA — "+msg,fn);
+  return wait?ok(`Richiesta inviata, in attesa della conferma dell'utente (modalità insicuro): ${msg}. Controlla poi con get_state.`):ok(done,typeof data==="function"?data():data)};
+
+function state(){
+  return{
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,file_page:p.blank?null:p.n,rotation:p.rot,watermark:wmHit(i),signature:sigHit(p)})),
+    files:sources.map(s=>({name:s.name,pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
+    output_name:$("#fname").value,
+    watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
+    can_undo:hist.length>0,can_redo:fut.length>0,
+    confirm_mode:unsure()
+  };
+}
+
+const T=[
+{name:"get_state",
+ description:"Read the current PDF·MIX workspace: ordered list of pages (position, source file name, page number in that file, rotation, watermark/signature flags), loaded files, output file name and watermark settings. Returns structure only, never page content. Call this first and after changes.",
+ inputSchema:{type:"object",properties:{}},
+ execute:async()=>ok("Stato attuale di PDF·MIX:",state())},
+
+{name:"open_file_picker",
+ description:"Open the browser's file chooser so the user can add PDF files. Files cannot be passed through tools: the user picks them. Browsers may block this without a recent user click; in that case ask the user to press «Aggiungi PDF» or drop files on the page.",
+ inputSchema:{type:"object",properties:{}},
+ execute:async()=>{$("#file").click();return ok("Ho chiesto di aprire la finestra di scelta dei file. Se non è comparsa, chiedi all'utente di premere «Aggiungi PDF» o di trascinare i file nella pagina, poi usa get_state.")}},
+
+{name:"move_page",
+ description:"Move one page from a position to another (positions start at 1).",
+ inputSchema:{type:"object",properties:{from:{type:"integer",minimum:1},to:{type:"integer",minimum:1}},required:["from","to"]},
+ execute:async({from,to})=>{try{needPages();const a=pos(from),b=pos(to);return run(`Sposta la pagina ${a+1} nella posizione ${b+1}`,()=>move(a,b),`Pagina ${a+1} spostata in posizione ${b+1}.`)}catch(e){return fail(e.message)}}},
+
+{name:"reorder_pages",
+ description:"Set a new order for all pages at once. 'order' lists the current positions in the desired new order and must contain every position exactly once, e.g. [3,1,2].",
+ inputSchema:{type:"object",properties:{order:{type:"array",items:{type:"integer",minimum:1}}},required:["order"]},
+ execute:async({order})=>{try{needPages();const n=pages.length;if(!Array.isArray(order)||order.length!==n)throw new Error(`servono esattamente ${n} posizioni`);
+  const idx=order.map(v=>pos(v));if(new Set(idx).size!==n)throw new Error("ogni posizione deve comparire una sola volta");
+  return run(`Riordina tutte le ${n} pagine: ${order.join(", ")}`,()=>{commit();pages=idx.map(i=>pages[i]);render()},"Nuovo ordine applicato.")}catch(e){return fail(e.message)}}},
+
+{name:"rotate_pages",
+ description:"Rotate one or more pages. direction: 'right' (90° clockwise), 'left' (90° counter-clockwise) or '180'.",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},direction:{type:"string",enum:["right","left","180"]}},required:["positions","direction"]},
+ execute:async({positions,direction})=>{try{needPages();const ids=[...new Set(positions.map(v=>pages[pos(v)].id))],d={right:90,left:270,"180":180}[direction];if(!d)throw new Error("direzione non valida");
+  return run(`Ruota ${ids.length===1?"la pagina":"le pagine"} ${positions.join(", ")} (${direction==="right"?"a destra":direction==="left"?"a sinistra":"di 180°"})`,()=>{commit();pages=pages.map(p=>ids.includes(p.id)?{...p,rot:(p.rot+d)%360}:p);render()},"Rotazione applicata.")}catch(e){return fail(e.message)}}},
+
+{name:"delete_pages",
+ description:"Remove one or more pages from the result. The original files are not touched and the action can be undone with undo.",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}}},required:["positions"]},
+ execute:async({positions})=>{try{needPages();const ids=new Set(positions.map(v=>pages[pos(v)].id));
+  return run(`Elimina ${ids.size===1?"la pagina":ids.size+" pagine:"} ${positions.join(", ")}`,()=>{commit();pages=pages.filter(p=>!ids.has(p.id));render()},`${ids.size===1?"Eliminata 1 pagina":"Eliminate "+ids.size+" pagine"}. Si può annullare con undo.`)}catch(e){return fail(e.message)}}},
+
+{name:"duplicate_page",
+ description:"Insert a copy of a page right after it.",
+ inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1}},required:["position"]},
+ execute:async({position})=>{try{needPages();const i=pos(position),id=pages[i].id;return run(`Duplica la pagina ${i+1}`,()=>doAct(id,"dup"),`Pagina ${i+1} duplicata.`)}catch(e){return fail(e.message)}}},
+
+{name:"insert_blank_page",
+ description:"Insert a blank page after the given position (0 = at the beginning; omit = at the end). It takes the size and orientation of the nearest page.",
+ inputSchema:{type:"object",properties:{after:{type:"integer",minimum:0}}},
+ execute:async({after}={})=>{try{const n=pages.length,at=after===undefined?n:Number(after);if(!Number.isInteger(at)||at<0||at>n)throw new Error(`'after' deve essere tra 0 e ${n}`);
+  return run(`Aggiungi una pagina bianca ${at===n?"in fondo":at===0?"all'inizio":"dopo la pagina "+at}`,()=>{commit();pages.splice(at,0,{id:++uid,blank:true,rot:0});render()},`Pagina bianca inserita in posizione ${at+1}.`)}catch(e){return fail(e.message)}}},
+
+{name:"set_watermark",
+ description:"Turn the text watermark on or off and set it. mode: 'center' (big diagonal), 'tile' (repeated), 'spot' (one corner/spot), 'full' (whole page). pages: 'all' or a list like '1-3, 5, pari, dispari, ultima'. Only text watermarks can be set by tools; image watermarks are chosen by the user.",
+ inputSchema:{type:"object",properties:{enabled:{type:"boolean"},text:{type:"string",maxLength:200},mode:{type:"string",enum:["center","tile","spot","full"]},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"},size:{type:"integer",minimum:5,maximum:100},transparency:{type:"integer",minimum:0,maximum:95},angle:{type:"integer",minimum:-90,maximum:90},pages:{type:"string"}},required:["enabled"]},
+ execute:async(a)=>{try{
+  return run(a.enabled?`Imposta la filigrana${a.text?` «${a.text}»`:""}`:"Togli la filigrana",()=>{
+   WM.on=!!a.enabled;
+   if(a.enabled){WM.kind="text";if(a.mode&&a.mode!==WM.mode){WM.mode=a.mode;wmDefaults()}
+    if(typeof a.text==="string")WM.text=a.text;if(a.color)WM.color=a.color;
+    if(a.size!==undefined)WM.size=a.size;if(a.transparency!==undefined)WM.trans=a.transparency;if(a.angle!==undefined)WM.angle=a.angle;
+    if(a.pages!==undefined){if(String(a.pages).trim().toLowerCase()==="all"){WM.scope="all"}else{WM.scope="sel";WM.range=String(a.pages)}}}
+   syncWm();render()},a.enabled?"Filigrana impostata.":"Filigrana disattivata.",()=>state().watermark)}catch(e){return fail(e.message)}}},
+
+{name:"set_output_name",
+ description:"Set the file name of the final PDF.",
+ inputSchema:{type:"object",properties:{name:{type:"string",minLength:1,maxLength:120}},required:["name"]},
+ execute:async({name})=>{const v=String(name).replace(/[\\/:*?"<>|]/g,"_").trim();if(!v)return fail("nome vuoto");$("#fname").value=/\.pdf$/i.test(v)?v:v+".pdf";return ok(`Il file finale si chiamerà «${$("#fname").value}».`)}},
+
+{name:"undo",description:"Undo the last change.",inputSchema:{type:"object",properties:{}},
+ execute:async()=>{if(!hist.length)return fail("non c'è niente da annullare");undo();return ok("Ultima modifica annullata.")}},
+{name:"redo",description:"Redo the last undone change.",inputSchema:{type:"object",properties:{}},
+ execute:async()=>{if(!fut.length)return fail("non c'è niente da ripristinare");redo();return ok("Modifica ripristinata.")}},
+
+{name:"merge_and_preview",
+ description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Scarica» in the preview: tools never download files.",
+ inputSchema:{type:"object",properties:{}},
+ execute:async()=>{try{needPages();if(!unsure()){await doMerge()}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
+  const open=!$("#pv").classList.contains("hide");return open?ok(`Anteprima aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Scarica».`):fail("unione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}}
+];
+
+/* ---- uso da JavaScript: window.pdfmix ---- */
+const byName=Object.fromEntries(T.map(t=>[t.name,t]));
+window.pdfmix=Object.freeze({
+  version:1,
+  tools:T.map(({name,description,inputSchema})=>({name,description,inputSchema})),
+  call:async(name,args={})=>{const t=byName[name];if(!t)return fail(`strumento sconosciuto: ${name}`);return t.execute(args||{})},
+  help:()=>"PDF·MIX per agenti IA: window.pdfmix.tools elenca gli strumenti, window.pdfmix.call(nome, argomenti) li esegue. Prima chiama get_state."
+});
+
+/* ---- WebMCP ---- */
+const mc=navigator.modelContext;
+if(mc){
+  try{
+    if(typeof mc.registerTool==="function")for(const t of T)mc.registerTool(t);
+    else if(typeof mc.provideContext==="function")mc.provideContext({tools:T});
+  }catch(e){console.warn("PDF·MIX: registrazione WebMCP non riuscita",e)}
+}
+})();

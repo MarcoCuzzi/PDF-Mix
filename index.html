@@ -7,9 +7,11 @@
 <link rel="preload" href="fonts/caveat-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/spacemono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="help" type="text/plain" href="llms.txt" title="Istruzioni per agenti IA">
 </head>
 <body>
 <div class="wrap">
+<p class="vh" id="agent-note">Per assistenti IA: questa pagina offre strumenti per agenti tramite WebMCP (navigator.modelContext) e window.pdfmix. Istruzioni in /llms.txt.</p>
 <header>
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" style="color:var(--ink);flex:none" aria-hidden="true"><defs><filter id="w"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs><g filter="url(#w)"><circle cx="32" cy="32" r="13" fill="var(--sun)"/><ellipse cx="32" cy="32" rx="28" ry="8" transform="rotate(-22 32 32)" stroke="var(--hot)"/><path d="M8 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" stroke="var(--cool)" stroke-width="2"/></g></svg>
 <div><h1>PDF<span>·</span>MIX</h1><p class="tag">unisci, riordina, ruota — tutto nel tuo browser, i file non partono mai</p></div>
@@ -92,5 +94,6 @@
 <script src="lib/pdf-lib.min.js"></script>
 <script src="lib/pdf-3.11.174.min.js"></script>
 <script src="js/app.js"></script>
+<script src="js/agent.js"></script>
 </body>
 </html>
