@@ -46,6 +46,8 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:18px}
 .pg{padding:10px;position:relative;cursor:grab;width:100%;max-width:250px;justify-self:center}
 .pg.drag{opacity:.4}
+.pg,.pg img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tghost{position:fixed;left:0;top:0;margin:0;z-index:15;pointer-events:none;opacity:.92;box-shadow:8px 10px 0 var(--ink)}
 .pg.target{outline:3px dashed var(--hot);outline-offset:3px}
 .th{position:relative;width:100%;aspect-ratio:150/190;margin:0 auto;background:repeating-linear-gradient(45deg,var(--grid),var(--grid) 4px,transparent 4px,transparent 8px);border:1.5px solid var(--ink);overflow:hidden}
 .th img,.th .bl{position:absolute;background:#fff;box-shadow:0 0 0 1px #0003;transition:transform .25s}
@@ -330,7 +332,7 @@ function render(){
     gr.innerHTML=sizes.map((n,r)=>{const h=`<section class="row" data-r="${r}"><div class="rh"><b>Riga ${r+1}</b><span>pag. ${at+1}–${at+n}</span><span class="sp"></span><button class="chip st" data-rs="-1" aria-label="Meno pagine in questa riga"${n<2?" disabled":""}>−</button><b class="rc">${n}</b><button class="chip st" data-rs="1" aria-label="Più pagine in questa riga"${r>=sizes.length-1?" disabled":""}>+</button></div><div class="car">${pages.slice(at,at+n).map((p,k)=>card(p,at+k)).join("")}</div></section>`;at+=n;return h}).join("");
     gr.querySelectorAll(".car").forEach((c,k)=>{c.scrollLeft=sc[k]||0});
   }else{gr.className="";gr.innerHTML=pages.map(card).join("")}
-  $("#hint").textContent=rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. Trascina per riordinare.":"Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
+  $("#hint").textContent=rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. "+(TOUCH?"Tieni premuta una pagina e trascinala per riordinare.":"Trascina per riordinare."):(TOUCH?"Tieni premuta una pagina e trascinala per cambiare l’ordine":"Trascina le pagine per cambiare l’ordine")+" (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
 }
 function commit(){hist.push({p:pages.slice(),r:sizes.slice()});if(hist.length>60)hist.shift();fut=[];hintUndo=false}
 function rowOf(i){let a=0;for(let r=0;r<sizes.length;r++){a+=sizes[r];if(i<a)return r}return -1}
@@ -383,6 +385,56 @@ g.addEventListener("dragstart",e=>{const c=e.target.closest(".pg");if(!c)return;
 g.addEventListener("dragend",()=>{dragId=null;render()});
 g.addEventListener("dragover",e=>{if(dragId===null)return;e.preventDefault();g.querySelectorAll(".target").forEach(x=>x.classList.remove("target"));const c=e.target.closest(".pg");if(c&&+c.dataset.id!==dragId)c.classList.add("target")});
 g.addEventListener("drop",e=>{if(dragId===null)return;e.preventDefault();e.stopPropagation();const c=e.target.closest(".pg");if(!c)return;const from=pages.findIndex(p=>p.id===dragId),to=pages.findIndex(p=>p.id===+c.dataset.id);dragId=null;if(from<0||to<0||from===to)return;guard(`Sposta la pagina ${from+1} nella posizione ${to+1}`,()=>move(from,to))});
+/* ---- riordino al tocco: tieni premuta una pagina e trascinala ---- */
+const TOUCH=matchMedia("(pointer:coarse)").matches;
+let tP=null,tT=0,tRaf=0;
+function tEnd(drop){
+  if(!tP)return;const s=tP;tP=null;clearTimeout(s.timer);cancelAnimationFrame(tRaf);
+  if(s.ghost)s.ghost.remove();
+  g.querySelectorAll(".target,.drag").forEach(x=>x.classList.remove("target","drag"));
+  if(!s.on||!drop)return;
+  const el=document.elementFromPoint(s.x,s.y),c=el&&el.closest("#grid .pg");if(!c)return;
+  const from=pages.findIndex(p=>p.id===s.id),to=pages.findIndex(p=>p.id===+c.dataset.id);
+  if(from<0||to<0||from===to)return;
+  guard(`Sposta la pagina ${from+1} nella posizione ${to+1}`,()=>move(from,to));
+}
+function tHover(){
+  const el=document.elementFromPoint(tP.x,tP.y),c=el&&el.closest("#grid .pg");tP.car=el&&el.closest("#grid .car");
+  g.querySelectorAll(".target").forEach(x=>{if(x!==c)x.classList.remove("target")});
+  if(c&&+c.dataset.id!==tP.id)c.classList.add("target");
+}
+function tMove(){if(tP&&tP.ghost)tP.ghost.style.transform=`translate(${tP.x-tP.dx}px,${tP.y-tP.dy}px) rotate(-3deg) scale(1.04)`}
+function tScroll(){
+  if(!tP||!tP.on)return;
+  const{x,y}=tP,m=70,h=innerHeight;
+  if(y<m)scrollBy(0,-Math.ceil((m-y)/4));else if(y>h-m)scrollBy(0,Math.ceil((y-(h-m))/4));
+  const car=tP.car;if(car){const r=car.getBoundingClientRect();if(x<r.left+m)car.scrollLeft-=Math.ceil((r.left+m-x)/4);else if(x>r.right-m)car.scrollLeft+=Math.ceil((x-(r.right-m))/4)}
+  tHover();tRaf=requestAnimationFrame(tScroll);
+}
+g.addEventListener("touchstart",e=>{
+  tT=Date.now();
+  if(tP||e.touches.length!==1)return tEnd(false);
+  const c=e.target.closest(".pg");if(!c||e.target.closest("button"))return;
+  const t=e.touches[0];
+  tP={id:+c.dataset.id,x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,on:false,car:null};
+  tP.timer=setTimeout(()=>{
+    if(!tP)return;tP.on=true;c.classList.add("drag");
+    const r=c.getBoundingClientRect(),gh=c.cloneNode(true);
+    gh.classList.remove("drag");gh.classList.add("tghost");gh.style.width=r.width+"px";gh.removeAttribute("data-id");
+    tP.dx=tP.x0-r.left;tP.dy=tP.y0-r.top;document.body.append(gh);tP.ghost=gh;tMove();
+    try{navigator.vibrate&&navigator.vibrate(15)}catch(err){}
+    tRaf=requestAnimationFrame(tScroll);
+  },380);
+},{passive:true});
+g.addEventListener("touchmove",e=>{
+  if(!tP)return;const t=e.touches[0];tP.x=t.clientX;tP.y=t.clientY;
+  if(!tP.on){if(Math.hypot(tP.x-tP.x0,tP.y-tP.y0)>10)tEnd(false);return}
+  e.preventDefault();tMove();
+},{passive:false});
+g.addEventListener("touchend",()=>tEnd(true));
+g.addEventListener("touchcancel",()=>tEnd(false));
+g.addEventListener("contextmenu",e=>{if(Date.now()-tT<1500)e.preventDefault()});
+g.addEventListener("dragstart",e=>{if(Date.now()-tT<1500){e.preventDefault();e.stopImmediatePropagation()}},true);
 
 document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>$("#file").click());
 $("#file").onchange=e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)addGuard(fl)};
