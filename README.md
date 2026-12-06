@@ -24,7 +24,8 @@ Work with PDF merge and edit. With special function for bigger files!
 - **HTML5 / CSS3** (layout flessibile, responsive e dark/light theme integrato)
 - **Vanilla JavaScript** (architettura reattiva client-side priva di build step pesanti)
 - **[pdf-lib](https://github.com/Hopding/pdf-lib)** (manipolazione e parsing dei documenti PDF)
-- **[pako](https://github.com/nodeca/pako)** (compressione e decompressione zlib/deflate)
+- **[PDF.js](https://github.com/mozilla/pdf.js)** (lettura e disegno delle pagine: miniature e anteprima)
+- **[pako](https://github.com/nodeca/pako)** (inclusa in pdf-lib: compressione e decompressione zlib/deflate)
 
 ---
 
@@ -60,4 +61,4 @@ Questo repository è reso pubblico a solo scopo dimostrativo, di studio personal
 
 Non è consentito copiare, ridistribuire, modificare, concedere in sublicenza o ospitare questa applicazione su altri domini web o per scopi commerciali senza preventiva autorizzazione scritta dell'autore.
 
-Le librerie e i font di terze parti inclusi (pdf-lib, pako, tslib, font Caveat e Space Mono) rimangono di proprietà dei rispettivi autori e sono soggetti alle rispettive licenze open source permissive indicate nel file LICENSE.md.
+Le librerie e i font di terze parti inclusi (pdf-lib con pako e tslib al suo interno, PDF.js di Mozilla, font Caveat e Space Mono) rimangono di proprietà dei rispettivi autori e sono soggetti alle rispettive licenze open source permissive indicate nel file LICENSE.md.

@@ -19,9 +19,11 @@ Questo software incorpora e include componenti open source di terze parti, distr
 
 * **pdf-lib** — Licenza MIT  
   *Copyright (c) 2019 Andrew Dillon*
-* **pako** — Licenza MIT / zlib  
+* **PDF.js** (versione 3.11.174, file `lib/pdf-*.min.js` e `lib/pdf.worker-*.min.js`) — Licenza Apache 2.0  
+  *Copyright (c) 2023 Mozilla Foundation*
+* **pako** (incluso in pdf-lib) — Licenza MIT / zlib  
   *Copyright (c) 2014–2017 Vitaly Puzrin & Andrei Tuputcyn*
-* **tslib** — Licenza Apache 2.0  
+* **tslib** (incluso in pdf-lib) — Licenza Apache 2.0  
   *Copyright (c) Microsoft Corporation*
 * **Font "Caveat"** — SIL Open Font License 1.1  
   *Copyright (c) 2014 Pablo Impallari*
