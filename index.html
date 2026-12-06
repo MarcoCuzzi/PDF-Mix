@@ -526,10 +526,11 @@ function wmPlace(vw,vh,a){
 function wmApply(page,pi,R){
   if(!W||!wmHit(pi))return;
   R=((Math.round(R)%360)+360)%360;
-  const{width:Wd,height:Hd}=page.getSize(),sw=R%180?Hd:Wd,sh=R%180?Wd:Hd;
+  const cb=page.getCropBox(),Wd=cb.width,Hd=cb.height,sw=R%180?Hd:Wd,sh=R%180?Wd:Hd;
   for(const q of wmPlace(sw,sh,W.w/W.h)){
     let cx,cy;
     if(R===0){cx=q.cx;cy=q.cy}else if(R===90){cx=Wd-q.cy;cy=q.cx}else if(R===180){cx=Wd-q.cx;cy=Hd-q.cy}else{cx=q.cy;cy=Hd-q.cx}
+    cx+=cb.x;cy+=cb.y;
     const d=q.ang+R,th=d*Math.PI/180;
     page.drawImage(W.img,{x:cx-(q.w/2*Math.cos(th)-q.h/2*Math.sin(th)),y:cy-(q.w/2*Math.sin(th)+q.h/2*Math.cos(th)),width:q.w,height:q.h,rotate:PDFLib.degrees(d),opacity:1-WM.trans/100});
   }
