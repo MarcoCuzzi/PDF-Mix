@@ -53,6 +53,10 @@ _headers            cache lunga su Cloudflare Pages per librerie e font
 ```
 
 Nessun passaggio di build: i file vengono pubblicati così come sono.
+Funziona anche senza internet: scarica il progetto e apri `index.html` con un doppio clic.
+Per questo pdf.js resta alla 3.11.174 (le versioni nuove richiedono moduli JavaScript, che i browser non caricano dal disco):
+la falla CVE-2024-4367 è chiusa con `isEvalSupported:false`, e una Content-Security-Policy nella pagina impedisce
+`eval` e qualsiasi collegamento verso altri siti, anche aprendo il file dal disco.
 Per aggiornare pdf.js cambia il numero di versione nel nome dei file in `lib/`
 e nei riferimenti in `index.html` e `js/app.js`, così i browser scaricano la versione nuova.
 

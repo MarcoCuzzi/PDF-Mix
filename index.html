@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Regole di sicurezza: la pagina può usare solo i propri file e non può contattare altri siti, nemmeno se un PDF malevolo riuscisse a eseguire codice. Valgono anche aprendo index.html dal disco. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>PDF·MIX — unisci e ritocca i tuoi PDF</title>
 <link rel="preload" href="fonts/caveat-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/spacemono-700.woff2" as="font" type="font/woff2" crossorigin>
