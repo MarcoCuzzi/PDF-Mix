@@ -39,7 +39,7 @@ button{font:inherit;color:var(--ink);cursor:pointer}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:18px}
 .pg{padding:10px;position:relative;cursor:grab;width:100%;max-width:250px;justify-self:center}
 .pg.drag{opacity:.4}
-.pg,.pg img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pg,.pg img{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .tghost{position:fixed;left:0;top:0;margin:0;z-index:15;pointer-events:none;opacity:.92;box-shadow:8px 10px 0 var(--ink)}
 .pg.target{outline:3px dashed var(--hot);outline-offset:3px}
 .th{position:relative;width:100%;aspect-ratio:150/190;margin:0 auto;background:repeating-linear-gradient(45deg,var(--grid),var(--grid) 4px,transparent 4px,transparent 8px);border:1.5px solid var(--ink);overflow:hidden}
@@ -125,3 +125,15 @@ body.noanim .pulse{animation:none!important}
 .sgr{position:absolute;right:-15px;bottom:-15px;width:28px;height:28px;border:2px solid var(--ink);border-radius:6px;background:var(--sun);cursor:nwse-resize}
 @media (prefers-reduced-motion:reduce){.pulse{animation:none}.gear:hover .gf{animation:none}*{transition:none!important}}
 .vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* selezione multipla */
+#selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:-4px 0 16px;position:sticky;top:8px;z-index:6;background:var(--card)}
+#selbar .sp{flex:1}
+#selbar .btn{padding:7px 11px;font-size:13px}
+#selbar .selr{display:flex;gap:6px;align-items:center}
+#selRange{font:inherit;font-size:13px;width:130px;padding:6px 8px;border:2px solid var(--ink);border-radius:8px 3px 8px 3px;background:var(--paper);color:inherit}
+#selbtn.on{background:var(--sun);color:#1d2a44}
+.pg.sel{outline:3px solid var(--cool);outline-offset:3px}
+.pg .ck{display:none;position:absolute;top:-2px;right:-2px;z-index:2;background:var(--cool);color:#10202e;border:2px solid var(--ink);border-radius:3px 8px 3px 8px;font-weight:700;font-size:12px;padding:1px 6px}
+.pg.sel .ck{display:block}
+#grid.selm .pg{cursor:pointer}
+@media (max-width:600px){#selbar{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;gap:6px;max-height:45vh;overflow:auto}#selbar .btn{padding:7px 9px}#selRange{width:110px}#grid.selm{padding-bottom:190px}}

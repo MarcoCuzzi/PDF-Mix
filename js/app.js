@@ -1,6 +1,7 @@
 /* PDF·MIX — codice dell'app. Le librerie sono in lib/, lo stile in css/style.css */
 const $=s=>document.querySelector(s);
 const BW=150,BH=190;
+const SEL=new Set();let selMode=false,selAnchor=null;
 let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
@@ -80,7 +81,7 @@ function thumbHTML(p){
   const st=`width:${w*s/BW*100}%;height:${h*s/BH*100}%;left:${(BW-w*s)/2/BW*100}%;top:${(BH-h*s)/2/BH*100}%;transform:rotate(${p.rot}deg)`;
   return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
 }
-function card(p,i){return `<div class="pg sk" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
+function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
   const has=pages.length>0;
   $("#drop").classList.toggle("hide",has);$("#work").classList.toggle("hide",!(has||hist.length||fut.length));
@@ -95,6 +96,7 @@ function render(){
     gr.innerHTML=sizes.map((n,r)=>{const h=`<section class="row" data-r="${r}"><div class="rh"><b>Riga ${r+1}</b><span>pag. ${at+1}–${at+n}</span><span class="sp"></span><button class="chip st" data-rs="-1" aria-label="Meno pagine in questa riga"${n<2?" disabled":""}>−</button><b class="rc">${n}</b><button class="chip st" data-rs="1" aria-label="Più pagine in questa riga"${r>=sizes.length-1?" disabled":""}>+</button></div><div class="car">${pages.slice(at,at+n).map((p,k)=>card(p,at+k)).join("")}</div></section>`;at+=n;return h}).join("");
     gr.querySelectorAll(".car").forEach((c,k)=>{c.scrollLeft=sc[k]||0});
   }else{gr.className="";gr.innerHTML=pages.map(card).join("")}
+  selSync();
   $("#hint").textContent=rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. "+(TOUCH?"Tieni premuta una pagina e trascinala per riordinare.":"Trascina per riordinare."):(TOUCH?"Tieni premuta una pagina e trascinala per cambiare l’ordine":"Trascina le pagine per cambiare l’ordine")+" (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
 }
 function commit(){hist.push({p:pages.slice(),r:sizes.slice()});if(hist.length>60)hist.shift();fut=[];hintUndo=false}
@@ -139,6 +141,62 @@ $("#grid").addEventListener("click",e=>{
   if(rs&&!rs.disabled){const r=+rs.closest(".row").dataset.r,d=+rs.dataset.rs,n=sizes[r];return guard(`Riga ${r+1}: da ${n} a ${n+d} pagine (${d>0?"prende la prima pagina della riga successiva":"passa l’ultima pagina alla riga successiva"})`,()=>resize(r,d))}
   const b=e.target.closest("button[data-a]"),c=e.target.closest(".pg");
   if(b&&c)act(+c.dataset.id,b.dataset.a);
+});
+/* ---- selezione multipla ---- */
+function selSync(){
+  for(const id of [...SEL])if(!pages.some(p=>p.id===id))SEL.delete(id);
+  const n=SEL.size,show=pages.length>0&&(selMode||n>0);
+  $("#selbar").classList.toggle("hide",!show);$("#grid").classList.toggle("selm",show);
+  $("#selbtn").classList.toggle("on",selMode);$("#selbtn").setAttribute("aria-pressed",String(selMode));
+  $("#selcount").textContent=n?`${n} selezionat${n===1?"a":"e"}`:(TOUCH?"Tocca le pagine da selezionare":"Clicca le pagine da selezionare");
+  document.querySelectorAll("#selbar [data-b]").forEach(b=>b.disabled=!n);
+  document.querySelectorAll("#grid .pg").forEach(c=>{const on=SEL.has(+c.dataset.id);c.classList.toggle("sel",on);c.setAttribute("aria-selected",String(on))});
+}
+const selIdx=()=>pages.map((p,i)=>SEL.has(p.id)?i:-1).filter(i=>i>=0);
+function selPick(e,c){
+  const id=+c.dataset.id;
+  if(e.shiftKey&&selAnchor!==null&&SEL.size){const a=pages.findIndex(p=>p.id===selAnchor),b=pages.findIndex(p=>p.id===id);if(a>=0&&b>=0){if(!(e.ctrlKey||e.metaKey))SEL.clear();for(let i=Math.min(a,b);i<=Math.max(a,b);i++)SEL.add(pages[i].id)}}
+  else if(selMode||e.ctrlKey||e.metaKey||(TOUCH&&SEL.size)){SEL.has(id)?SEL.delete(id):SEL.add(id);selAnchor=id}
+  else{const only=SEL.size===1&&SEL.has(id);SEL.clear();if(!only){SEL.add(id);selAnchor=id}}
+  selSync();
+}
+$("#grid").addEventListener("click",e=>{
+  if(e.target.closest("button,input"))return;
+  const c=e.target.closest(".pg");
+  if(c)return selPick(e,c);
+  if(!selMode&&SEL.size&&e.target===e.currentTarget){SEL.clear();selSync()}
+});
+function selRange(str){const st=rangeSet(String(str),pages.length);SEL.clear();st.forEach(i=>SEL.add(pages[i].id));selSync();return st.size}
+function bulk(a){
+  const ix=selIdx();if(!ix.length)return;
+  const n=ix.length,l=ix.map(i=>i+1).join(", "),w=n===1?`la pagina ${l}`:`${n} pagine (${l.length>40?l.slice(0,40)+"…":l})`;
+  const T={cw:`Ruota ${w} di 90° a destra`,ccw:`Ruota ${w} di 90° a sinistra`,dup:`Duplica ${w}`,first:`Sposta ${w} all’inizio`,last:`Sposta ${w} in fondo`,del:`Elimina ${w}`};
+  guard(T[a],()=>doBulk(a));
+}
+function doBulk(a){
+  const ids=new Set(selIdx().map(i=>pages[i].id)),n=ids.size;if(!n)return;commit();
+  if(a==="cw"||a==="ccw"){const d=a==="cw"?90:270;pages=pages.map(p=>ids.has(p.id)?{...p,rot:(p.rot+d)%360}:p)}
+  else if(a==="del"){pages=pages.filter(p=>!ids.has(p.id));SEL.clear();hintUndo=true}
+  else if(a==="dup"){const out=[];for(const p of pages){out.push(p);if(ids.has(p.id))out.push({...p,id:++uid})}pages=out}
+  else if(a==="first"||a==="last"){const s=pages.filter(p=>ids.has(p.id)),o=pages.filter(p=>!ids.has(p.id));pages=a==="first"?[...s,...o]:[...o,...s]}
+  render();
+  const m=n===1?"1 pagina":n+" pagine";
+  toast({cw:`↻ Ruotate ${m}`,ccw:`↺ Ruotate ${m}`,dup:`⧉ Duplicate ${m}`,first:`⇤ ${m} all’inizio`,last:`⇥ ${m} in fondo`,del:`✕ Eliminate ${m}. ↶ Indietro per recuperarle`}[a]);
+}
+$("#selbar").addEventListener("click",e=>{const b=e.target.closest("[data-b]");if(b&&!b.disabled)bulk(b.dataset.b)});
+$("#selbtn").onclick=()=>{selMode=!selMode;if(!selMode)SEL.clear();selSync()};
+$("#selAll").onclick=()=>{pages.forEach(p=>SEL.add(p.id));selSync()};
+$("#selNone").onclick=()=>{SEL.clear();selSync()};
+const selGo=()=>{const v=$("#selRange").value.trim();if(!v)return;const k=selRange(v);if(!k)toast("Nessuna pagina corrisponde a «"+v+"»")};
+$("#selGo").onclick=selGo;
+$("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
+window.addEventListener("keydown",e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
+  if([..."#pv,#cf,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
+  else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
+  else if((e.key==="Delete"||e.key==="Backspace")&&SEL.size){e.preventDefault();bulk("del")}
 });
 $("#grpbtn").onclick=()=>{const pn=$("#grp");pn.classList.toggle("hide");$("#grpbtn").setAttribute("aria-expanded",String(!pn.classList.contains("hide")));grpSeen=true;render()};
 $("#grp").addEventListener("click",e=>{const c=e.target.closest("[data-c]");if(!c)return;const v=+c.dataset.c;guard(v?`Raggruppa le pagine in righe da ${v}`:"Torna alla vista a griglia",()=>{rowDef=v;sizes=[];document.querySelectorAll("#grp [data-c]").forEach(x=>x.classList.toggle("on",x===c));render()})});

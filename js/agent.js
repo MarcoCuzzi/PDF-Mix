@@ -20,7 +20,7 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,file_page:p.blank?null:p.n,rotation:p.rot,watermark:wmHit(i),signature:sigHit(p)})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p)})),
     files:sources.map(s=>({name:s.name,pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
@@ -34,6 +34,18 @@ const T=[
  description:"Read the current PDF·MIX workspace: ordered list of pages (position, source file name, page number in that file, rotation, watermark/signature flags), loaded files, output file name and watermark settings. Returns structure only, never page content. Call this first and after changes.",
  inputSchema:{type:"object",properties:{}},
  execute:async()=>ok("Stato attuale di PDF·MIX:",state())},
+
+{name:"select_pages",
+ description:"Select pages in the workspace, so the user sees which ones you mean and can act on them with the selection bar. Give 'positions', or 'range' as text like '1-3, 7, pari, dispari, ultima', or all:true; clear:true removes the selection. get_state reports which pages are selected (the user can select pages too).",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},range:{type:"string"},all:{type:"boolean"},clear:{type:"boolean"}}},
+ execute:async(a={})=>{try{
+  if(a.clear){SEL.clear();selSync();return ok("Selezione tolta.")}
+  needPages();
+  if(a.all){pages.forEach(p=>SEL.add(p.id));selSync()}
+  else if(Array.isArray(a.positions)){const ids=a.positions.map(v=>pages[pos(v)].id);SEL.clear();ids.forEach(i=>SEL.add(i));selSync()}
+  else if(typeof a.range==="string"){if(!selRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
+  else return fail("indica positions, range, all oppure clear");
+  return ok(`Selezionate ${SEL.size} pagine: ${selIdx().map(i=>i+1).join(", ")}.`)}catch(e){return fail(e.message)}}},
 
 {name:"open_file_picker",
  description:"Open the browser's file chooser so the user can add PDF files. Files cannot be passed through tools: the user picks them. Browsers may block this without a recent user click; in that case ask the user to press «Aggiungi PDF» or drop files on the page.",

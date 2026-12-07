@@ -33,6 +33,7 @@
 <button class="btn" data-pick>＋ Altri PDF</button>
 <button class="btn" id="blank">▭ Pagina bianca</button>
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga">▦ Raggruppa</button>
+<button class="btn" id="selbtn" aria-pressed="false" title="Scegli più pagine per agire su tutte insieme">☑ Seleziona</button>
 <button class="btn" id="clear">🗑 Svuota</button>
 <span class="sp"></span>
 <span id="count"></span>
@@ -40,6 +41,7 @@
 <button class="btn cool big pulse" id="merge">⬇ Unisci e scarica</button>
 </div>
 <div id="grp" class="sk hide"><span>Pagine per riga:</span><button class="chip on" data-c="0">Griglia</button><button class="chip" data-c="4">4</button><button class="chip" data-c="6">6</button><button class="chip" data-c="8">8</button><button class="chip" data-c="10">10</button><button class="chip" data-c="20">20</button></div>
+<div id="selbar" class="sk hide" role="toolbar" aria-label="Azioni sulle pagine selezionate"><b id="selcount" aria-live="polite"></b><button class="chip" id="selAll">Tutte</button><button class="chip" id="selNone">Nessuna</button><span class="selr"><input id="selRange" placeholder="es. 1-3, 7, pari" aria-label="Seleziona le pagine per numero" spellcheck="false"><button class="chip" id="selGo">Seleziona</button></span><span class="sp"></span><button class="btn" data-b="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra le pagine selezionate">↺</button><button class="btn" data-b="cw" title="Ruota a destra" aria-label="Ruota a destra le pagine selezionate">↻</button><button class="btn" data-b="dup" title="Duplica le pagine selezionate">⧉ Duplica</button><button class="btn" data-b="first" title="Sposta le pagine selezionate all’inizio">⇤ Inizio</button><button class="btn" data-b="last" title="Sposta le pagine selezionate in fondo">⇥ Fine</button><button class="btn hot" data-b="del" title="Elimina le pagine selezionate">✕ Elimina</button></div>
 <p class="hint" id="hint">Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.</p>
 <div id="grid"></div>
 </div>
