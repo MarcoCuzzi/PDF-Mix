@@ -147,6 +147,13 @@
 <div class="wmr" id="fmMode" style="border-top:2px dashed var(--soft);padding-top:10px"><span>Nel PDF finale</span><button class="chip" data-m="flat">Fissa i campi</button><button class="chip" data-m="edit">Lasciali compilabili</button></div>
 <small style="color:var(--soft);font-size:11px;display:block">«Fissa i campi»: i valori diventano parte della pagina e non si possono più cambiare. «Compilabili»: chi riceve il PDF può ancora modificarli.</small>
 </div></div>
+<div id="pw" class="ov hide" style="z-index:32" role="dialog" aria-modal="true" aria-labelledby="pwt"><div class="box sk">
+<div class="ph"><b id="pwt" style="font-size:18px">🔒 PDF protetto da password</b></div>
+<p id="pwmsg" style="margin:4px 0 10px"></p>
+<form id="pwf" class="wmr"><input type="password" id="pwIn" class="tx" autocomplete="off" aria-label="Password del PDF"><button class="btn cool" type="submit">Apri</button></form>
+<small style="color:var(--soft);font-size:11px;display:block">La password resta solo in questa pagina e non viene salvata. Il PDF finale non avrà password: le pagine di questo file diventano immagini.</small>
+<div class="pf"><button class="btn" id="pwno" type="button">Non aggiungere questo file</button></div>
+</div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">
 <div class="ph"><b style="font-size:18px">✍ Nuova firma</b><button class="btn" id="spx" aria-label="Chiudi">✕</button></div>

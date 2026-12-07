@@ -6,7 +6,7 @@ let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[]
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
 let PW=null;try{PW=new pdfjsLib.PDFWorker()}catch(e){}
-const pdfOpen=data=>pdfjsLib.getDocument(PW&&!PW.destroyed?{data,isEvalSupported:false,worker:PW}:{data,isEvalSupported:false}).promise;
+const pdfOpen=(data,password)=>{const o={data,isEvalSupported:false};if(password)o.password=password;if(PW&&!PW.destroyed)o.worker=PW;return pdfjsLib.getDocument(o).promise};
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
 function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
@@ -47,7 +47,19 @@ async function addFiles(files){
       try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted;try{sources[si].nf=L.isEncrypted?0:L.getForm().getFields().length}catch(e){sources[si].nf=0};fmSyncBtn()}catch(e){}
       let doc=null,n;
       try{doc=await pdfOpen(new Uint8Array(buf.slice(0)));n=doc.numPages;sources[si].doc=doc}
-      catch(e){n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount()}
+      catch(e){
+        if(e&&e.name==="PasswordException"){
+          /* chiede la password finché è giusta o l'utente rinuncia */
+          let msg=`«${f.name}» è protetto: scrivi la password per aprirlo.`;
+          for(;;){
+            const pw=await askPassword(msg);
+            if(pw===null){sources.splice(si,1);fmSyncBtn();toast(`«${f.name}» non aggiunto`);doc=undefined;break}
+            try{doc=await pdfOpen(new Uint8Array(buf.slice(0)),pw);n=doc.numPages;Object.assign(sources[si],{doc,pw,enc:true,nf:0});break}
+            catch(e2){msg=e2&&e2.name==="PasswordException"?"Password sbagliata, riprova.":`Non riesco ad aprire «${f.name}».`}
+          }
+          if(doc===undefined)continue;
+        }else n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount();
+      }
       const mine=[];if(!committed){commit();committed=true}
       for(let i=1;i<=n;i++){const p={id:++uid,src:si,n:i,rot:0};pages.push(p);mine.push(p)}
       render();
@@ -61,7 +73,7 @@ function poolW(k){if(k===0)return PW;if(!SLOT[k])SLOT[k]={};if(SLOT[k].w===undef
 function srcDoc(src,k){
   const S=sources[src];if(k===0||!S.buf)return Promise.resolve(S.doc);
   S.tdocs=S.tdocs||[];
-  if(!S.tdocs[k]){const w=poolW(k);S.tdocs[k]=w?pdfjsLib.getDocument({data:new Uint8Array(S.buf.slice(0)),isEvalSupported:false,worker:w}).promise.catch(()=>S.doc):Promise.resolve(S.doc)}
+  if(!S.tdocs[k]){const w=poolW(k);S.tdocs[k]=w?pdfjsLib.getDocument({data:new Uint8Array(S.buf.slice(0)),isEvalSupported:false,worker:w,password:S.pw||undefined}).promise.catch(()=>S.doc):Promise.resolve(S.doc)}
   return S.tdocs[k];
 }
 function tqAdd(doc,ps){for(const p of ps)TQ.push(p);tqPump()}
@@ -220,7 +232,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pw,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -368,7 +380,7 @@ $("#pq").onchange=e=>{CMP.level=e.target.value;if(PV)PV.ready=pvApplyLevel()};
 /* testo breve per un elenco di posizioni (0-based): [0,1,2,6] → "1-3_7" */
 function rangeTag(ix){const r=[];for(let k=0;k<ix.length;){let j=k;while(j+1<ix.length&&ix[j+1]===ix[j]+1)j++;r.push(j>k?`${ix[k]+1}-${ix[j]+1}`:`${ix[k]+1}`);k=j+1}const t=r.join("_");return t.length>40?t.slice(0,40)+"…":t}
 /* costruisce un PDF con le pagine del lavoro (tutte, o solo le posizioni in "only") */
-async function buildPdf(only){
+async function buildPdf(only,onProg){
   const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create({updateMetadata:!MD.clean}),cache={};let raster=0;
   if(MD.title.trim())out.setTitle(MD.title.trim());if(MD.author.trim())out.setAuthor(MD.author.trim());
   W=null;SIG.emb={};
@@ -376,7 +388,7 @@ async function buildPdf(only){
   const tot=only?only.size:pages.length;let k=-1;TXF=null;TBF=null;const FL=new Map(),fieldTops=new Set();
   for(const [pi,p] of pages.entries()){
     if(only&&!only.has(pi))continue;
-    k++;
+    k++;if(onProg)onProg(k+1,tot);if(k%3===2)await new Promise(r=>setTimeout(r));
     if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await tbApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
     const rr=RD.get(p.id);
     if(rr&&rr.length){
@@ -417,7 +429,7 @@ async function doMerge(opt={}){
   const only=Array.isArray(opt.idx)?new Set(opt.idx):null;if(only&&!only.size)return;
   btn.disabled=true;btn.textContent="⏳ Un attimo…";
   try{
-    const{bytes,count,raster}=await buildPdf(only);
+    const{bytes,count,raster}=await buildPdf(only,(a,b)=>{if(b>6)btn.textContent=`⏳ ${a} / ${b}…`});
     let name=baseName();
     if(only)name+="_pagine-"+rangeTag([...only].sort((a,b)=>a-b));
     name+=".pdf";
@@ -830,6 +842,14 @@ $("#fmMode").addEventListener("click",e=>{const b=e.target.closest("[data-m]");i
 function openFm(){$("#fm").classList.remove("hide");fmRender()}
 function closeFm(){$("#fm").classList.add("hide")}
 $("#fmbtn").onclick=openFm;$("#fmx").onclick=closeFm;$("#fm").addEventListener("click",e=>{if(e.target.id==="fm")closeFm()});
+/* ---- password dei PDF protetti ---- */
+let pwRes=null;
+function askPassword(msg){
+  return new Promise(res=>{pwRes=res;$("#pwmsg").textContent=msg;$("#pwIn").value="";$("#pw").classList.remove("hide");setTimeout(()=>$("#pwIn").focus(),30)});
+}
+function pwDone(v){$("#pw").classList.add("hide");const r=pwRes;pwRes=null;$("#pwIn").value="";if(r)r(v)}
+$("#pwf").onsubmit=e=>{e.preventDefault();pwDone($("#pwIn").value)};
+$("#pwno").onclick=()=>pwDone(null);
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -854,7 +874,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 (()=>{const n=8,cx=32,cy=30,ro=24,ri=18;let d="";for(let i=0;i<n;i++){const a=i*2*Math.PI/n,pt=(da,r)=>(cx+r*Math.cos(a+da)).toFixed(1)+","+(cy+r*Math.sin(a+da)).toFixed(1);d+=(i?"L":"M")+pt(-.3,ri)+"L"+pt(-.17,ro)+"L"+pt(.17,ro)+"L"+pt(.3,ri)}$("#gp").setAttribute("d",d+"Z")})();
 
 /* ---- filigrana ---- */
