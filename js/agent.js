@@ -98,10 +98,10 @@ const T=[
  execute:async()=>{if(!fut.length)return fail("non c'è niente da ripristinare");redo();return ok("Modifica ripristinata.")}},
 
 {name:"merge_and_preview",
- description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Scarica» in the preview: tools never download files.",
+ description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},
  execute:async()=>{try{needPages();if(!unsure()){await doMerge()}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
-  const open=!$("#pv").classList.contains("hide");return open?ok(`Anteprima aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Scarica».`):fail("unione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}}
+  const open=!$("#pv").classList.contains("hide");return open?ok(`Anteprima aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("unione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}}
 ];
 
 /* ---- uso da JavaScript: window.pdfmix ---- */
