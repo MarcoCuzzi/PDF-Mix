@@ -24,6 +24,8 @@ function state(){
     files:sources.map(s=>({name:s.name,pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
+    page_numbers:TX.pn?{position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start}:null,
+    header_footer:TX.hf?{header:TX.head,footer:TX.foot}:null,
     can_undo:hist.length>0,can_redo:fut.length>0,
     confirm_mode:unsure()
   };
@@ -98,6 +100,20 @@ const T=[
     if(a.size!==undefined)WM.size=a.size;if(a.transparency!==undefined)WM.trans=a.transparency;if(a.angle!==undefined)WM.angle=a.angle;
     if(a.pages!==undefined){if(String(a.pages).trim().toLowerCase()==="all"){WM.scope="all"}else{WM.scope="sel";WM.range=String(a.pages)}}}
    syncWm();render()},a.enabled?"Filigrana impostata.":"Filigrana disattivata.",()=>state().watermark)}catch(e){return fail(e.message)}}},
+
+{name:"set_page_numbers",
+ description:"Turn page numbers on or off in the final PDF. position: tl, tc, tr (top left/center/right) or bl, bc, br (bottom). format: 'n' (3), 'nt' (3 / 12), 'p' (Pagina 3), 'pt' (Pagina 3 di 12). from_page: first page that gets a number (e.g. 2 to skip a cover); start_number: the number it gets.",
+ inputSchema:{type:"object",properties:{enabled:{type:"boolean"},position:{type:"string",enum:["tl","tc","tr","bl","bc","br"]},format:{type:"string",enum:["n","nt","p","pt"]},from_page:{type:"integer",minimum:1},start_number:{type:"integer",minimum:0},size:{type:"integer",minimum:7,maximum:20},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["enabled"]},
+ execute:async(a)=>{const msg=a.enabled?"Imposta i numeri di pagina":"Togli i numeri di pagina";
+  return run(msg,()=>{TX.pn=!!a.enabled;if(a.position)TX.pos=a.position;if(a.format)TX.fmt=a.format;if(a.from_page)TX.from=a.from_page;if(a.start_number!==undefined)TX.start=a.start_number;if(a.size)TX.size=a.size;if(a.color)TX.color=a.color;syncTx()},
+   a.enabled?"Numeri di pagina impostati.":"Numeri di pagina tolti.",()=>({enabled:TX.pn,position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start,size:TX.size,color:TX.color}))}},
+
+{name:"set_header_footer",
+ description:"Set a header and/or footer text on every page of the final PDF (from the same first page as the numbers). Placeholders: {data} (today's date), {file} (file name), {pagina}, {totale}. align: 'l', 'c' or 'r'. enabled:false removes both.",
+ inputSchema:{type:"object",properties:{enabled:{type:"boolean"},header:{type:"string",maxLength:120},header_align:{type:"string",enum:["l","c","r"]},footer:{type:"string",maxLength:120},footer_align:{type:"string",enum:["l","c","r"]}},required:["enabled"]},
+ execute:async(a)=>{const msg=a.enabled?"Imposta intestazione e piè di pagina":"Togli intestazione e piè di pagina";
+  return run(msg,()=>{TX.hf=!!a.enabled;if(typeof a.header==="string")TX.head=a.header;if(typeof a.footer==="string")TX.foot=a.footer;if(a.header_align)TX.ha=a.header_align;if(a.footer_align)TX.fa=a.footer_align;syncTx()},
+   a.enabled?"Intestazione e piè di pagina impostati.":"Intestazione e piè di pagina tolti.",()=>({enabled:TX.hf,header:TX.head,header_align:TX.ha,footer:TX.foot,footer_align:TX.fa}))}},
 
 {name:"set_output_name",
  description:"Set the file name of the final PDF.",

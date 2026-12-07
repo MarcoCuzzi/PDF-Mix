@@ -146,3 +146,8 @@ body.noanim .pulse{animation:none!important}
 #dvlist input{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);color:inherit}
 #dvlist small{color:var(--soft);white-space:nowrap}
 #dvok:disabled{opacity:.5}
+/* numeri di pagina e intestazioni */
+.pg32{grid-template-columns:repeat(3,32px)}
+.tx.num{flex:0 0 70px;min-width:0;width:70px}
+#txprev{display:block;width:150px;height:auto;margin:8px auto;background:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.hfal{margin-top:-3px}

@@ -68,6 +68,24 @@
 <div id="wmrg" class="wmr"><span></span><input type="text" id="wmRange" class="tx" placeholder="es. 1-3, 5, 8-   (anche: pari, dispari, ultima)" spellcheck="false"></div>
 <small id="wmcnt" style="color:var(--soft);font-size:12px"></small>
 </div></div>
+<div class="opt" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span><b>Numeri di pagina</b><small>Numera le pagine del PDF finale.</small></span><input type="checkbox" id="pnOn" class="sw"></div>
+<div id="pnset" class="hide">
+<div class="wmr"><span>Posizione</span><div class="pg3 pg32" id="pnpos"><button class="chip" data-p="tl" aria-label="In alto a sinistra">▪</button><button class="chip" data-p="tc" aria-label="In alto al centro">▪</button><button class="chip" data-p="tr" aria-label="In alto a destra">▪</button><button class="chip" data-p="bl" aria-label="In basso a sinistra">▪</button><button class="chip" data-p="bc" aria-label="In basso al centro">▪</button><button class="chip" data-p="br" aria-label="In basso a destra">▪</button></div></div>
+<div class="wmr" id="pnfmt"><span>Formato</span><button class="chip" data-f="n">3</button><button class="chip" data-f="nt">3 / 12</button><button class="chip" data-f="p">Pagina 3</button><button class="chip" data-f="pt">Pagina 3 di 12</button></div>
+<div class="wmr"><span>Dalla pagina</span><input type="number" id="pnFrom" class="tx num" min="1" inputmode="numeric" aria-label="Numera a partire dalla pagina"><span>con il numero</span><input type="number" id="pnStart" class="tx num" min="0" inputmode="numeric" aria-label="Primo numero"></div>
+<small style="color:var(--soft);font-size:11px;display:block">Es. dalla pagina 2 con il numero 1: la copertina resta senza numero.</small>
+</div></div>
+<div class="opt" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span><b>Intestazione e piè di pagina</b><small>Un testo in alto e/o in basso su ogni pagina. Puoi usare {data}, {file}, {pagina}, {totale}.</small></span><input type="checkbox" id="hfOn" class="sw"></div>
+<div id="hfset" class="hide">
+<div class="wmr"><span>In alto</span><input type="text" id="hfHead" class="tx" maxlength="120" placeholder="es. Relazione di laboratorio" spellcheck="false"></div>
+<div class="wmr hfal" data-w="ha"><span></span><button class="chip" data-a="l">Sinistra</button><button class="chip" data-a="c">Centro</button><button class="chip" data-a="r">Destra</button></div>
+<div class="wmr"><span>In basso</span><input type="text" id="hfFoot" class="tx" maxlength="120" placeholder="es. Mario Rossi · {data}" spellcheck="false"></div>
+<div class="wmr hfal" data-w="fa"><span></span><button class="chip" data-a="l">Sinistra</button><button class="chip" data-a="c">Centro</button><button class="chip" data-a="r">Destra</button></div>
+</div></div>
+<div id="txtcommon" class="opt hide" style="display:block"><canvas id="txprev" width="238" height="337" aria-label="Anteprima di numeri e intestazioni"></canvas>
+<div class="wmr"><span>Dimensione</span><input type="range" id="txSize" min="7" max="20"><b id="txSizeV"></b><span>Colore</span><input type="color" id="txColor" aria-label="Colore del testo"></div>
+<small id="txinfo" style="color:var(--soft);font-size:12px"></small>
+</div>
 <div class="opt" style="display:block"><span><b>Firma</b><small>Crea una o più firme leggibili e posizionale dove vuoi sulle pagine, con anteprima. Restano salvate solo su questo dispositivo.</small></span>
 <div class="wmr"><div id="sigl" class="sigl"></div></div>
 <div class="wmr"><button class="btn" id="sigNew">＋ Nuova firma</button><button class="btn cool" id="sigPlace">✍ Posiziona sul PDF</button></div>
