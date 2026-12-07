@@ -146,7 +146,7 @@ const T=[
   if(!ix.length)return fail("nessuna pagina indicata: passa positions o range, oppure fai selezionare le pagine all'utente");
   const lst=ix.map(i=>i+1).join(", ");
   if(unsure()){guard(`🤖 Richiesta di un assistente IA — Estrai le pagine ${lst} in un nuovo PDF`,()=>doMerge({idx:ix}));return ok("Richiesta inviata, in attesa della conferma dell'utente (modalità insicuro).")}
-  await doMerge({idx:ix});
+  await doMerge({idx:ix});if(PV&&PV.ready)await PV.ready;
   const open=!$("#pv").classList.contains("hide");
   return open?ok(`Anteprima delle pagine ${lst} aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("estrazione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}},
 
@@ -164,10 +164,25 @@ const T=[
   if(!DV.length)return fail("con queste impostazioni non risulta nessun file");
   return ok(`Finestra «Dividi» aperta con ${DV.length} file. Chiedi all'utente di controllare i nomi e premere «Scarica».`,DV.map(f=>({name:f.name,pages:f.ix.map(i=>i+1)})))}catch(e){return fail(e.message)}}},
 
+{name:"export_images",
+ description:"Prepare exporting pages as JPG or PNG images (with watermark, signatures and numbers, like the final PDF) and open the export window; the user presses «Scarica» (one image, or a zip). Give 'positions' or 'range' to select those pages first, or nothing to use the user's selection (all pages if none). dpi: 72, 150 or 300.",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},range:{type:"string"},format:{type:"string",enum:["jpg","png"]},dpi:{type:"integer",enum:[72,150,300]}}},
+ execute:async(a={})=>{try{needPages();
+  if(Array.isArray(a.positions)&&a.positions.length){const ids=a.positions.map(v=>pages[pos(v)].id);SEL.clear();ids.forEach(i=>SEL.add(i));selSync()}
+  else if(typeof a.range==="string"&&a.range.trim()){if(!selRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
+  if(a.format)EX.fmt=a.format;if(a.dpi)EX.dpi=a.dpi;
+  openEx();const ix=exIdx();
+  return ok(`Finestra «Pagine come immagini» aperta: ${ix.length===1?"1 pagina":ix.length+" pagine"} (${ix.map(i=>i+1).join(", ")}), ${EX.fmt.toUpperCase()} a ${EX.dpi} dpi. Chiedi all'utente di premere «Scarica».`)}catch(e){return fail(e.message)}}},
+
+{name:"set_compression",
+ description:"Choose how much to lighten the final PDF: 'none' (original), 'hi' (light, high quality), 'mid' (lighter, medium quality), 'lo' (lightest, low quality). It recompresses the JPEG photos and scans inside the PDF; text and drawings are untouched. Applies to the next preview (and to an open one).",
+ inputSchema:{type:"object",properties:{level:{type:"string",enum:["none","hi","mid","lo"]}},required:["level"]},
+ execute:async({level})=>{CMP.level=level;const sel=$("#pq");if(sel)sel.value=level;if(PV){PV.ready=pvApplyLevel();await PV.ready}return ok(PV?`Peso aggiornato: ${$("#pinfo").textContent}`:"Impostato: varrà alla prossima anteprima.")}},
+
 {name:"merge_and_preview",
  description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},
- execute:async()=>{try{needPages();if(!unsure()){await doMerge()}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
+ execute:async()=>{try{needPages();if(!unsure()){await doMerge();if(PV&&PV.ready)await PV.ready}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
   const open=!$("#pv").classList.contains("hide");return open?ok(`Anteprima aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("unione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}}
 ];
 
