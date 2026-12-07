@@ -35,6 +35,7 @@
 <button class="btn" id="blank">▭ Pagina bianca</button>
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga">▦ Raggruppa</button>
 <button class="btn" id="splitbtn" title="Dividi le pagine in più PDF">✂ Dividi</button>
+<button class="btn" id="rdbtn" title="Copri con rettangoli neri i dati da non mostrare">▮ Oscura</button>
 <button class="btn" id="selbtn" aria-pressed="false" title="Scegli più pagine per agire su tutte insieme">☑ Seleziona</button>
 <button class="btn" id="clear">🗑 Svuota</button>
 <span class="sp"></span>
@@ -84,6 +85,12 @@
 <div class="wmr"><span>In basso</span><input type="text" id="hfFoot" class="tx" maxlength="120" placeholder="es. Mario Rossi · {data}" spellcheck="false"></div>
 <div class="wmr hfal" data-w="fa"><span></span><button class="chip" data-a="l">Sinistra</button><button class="chip" data-a="c">Centro</button><button class="chip" data-a="r">Destra</button></div>
 </div></div>
+<div class="opt" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span><b>Informazioni nascoste</b><small>Il PDF finale non porta con sé autore, titolo e date dei file originali. Con questa opzione non scrive nemmeno data e programma usato.</small></span><input type="checkbox" id="mdClean" class="sw"></div>
+<div class="wmr"><span>Titolo</span><input type="text" id="mdTitle" class="tx" maxlength="120" placeholder="facoltativo" spellcheck="false"></div>
+<div class="wmr"><span>Autore</span><input type="text" id="mdAuthor" class="tx" maxlength="80" placeholder="facoltativo" spellcheck="false"></div>
+<div class="wmr"><button class="btn" id="mdShow" style="padding:6px 10px;font-size:13px">🔍 Guarda cosa c’è nei tuoi file</button></div>
+<div id="mdlist" class="hide"></div>
+</div>
 <div class="opt" style="display:block"><span><b>Pagine dalle immagini</b><small>Come diventano pagine le foto e le immagini che aggiungi (vale per quelle aggiunte da ora in poi).</small></span>
 <div class="wmr" id="imfmt"><span>Formato</span><button class="chip" data-f="fit">Come l’immagine</button><button class="chip" data-f="a4">A4</button><button class="chip" data-f="letter">Lettera</button></div>
 <div class="wmr" id="immar"><span>Margine</span><button class="chip" data-m="0">Nessuno</button><button class="chip" data-m="18">Piccolo</button><button class="chip" data-m="40">Medio</button></div>
@@ -107,6 +114,13 @@
 <p class="hint" id="dvinfo" aria-live="polite"></p>
 <ol id="dvlist"></ol>
 <div class="pf"><button class="btn" id="dvno">Annulla</button><button class="btn cool big" id="dvok">⬇ Scarica</button></div>
+</div></div>
+<div id="rd" class="ov hide" style="z-index:24" role="dialog" aria-modal="true" aria-labelledby="rdt"><div class="box sk" style="width:min(640px,100%)">
+<div class="ph"><b id="rdt" style="font-size:18px">▮ Oscura dati sensibili</b><button class="btn" id="rdx">✓ Fatto</button></div>
+<div class="wmr" style="justify-content:center"><button class="btn" id="rdPrev" aria-label="Pagina precedente">◀</button><b id="rdNum"></b><button class="btn" id="rdNext" aria-label="Pagina successiva">▶</button></div>
+<div id="rdwrap"><canvas id="rdcv"></canvas><div id="rdov" aria-label="Trascina per disegnare un rettangolo nero"></div></div>
+<small style="color:var(--soft);font-size:11px;display:block;text-align:center">Trascina sopra nomi, numeri o firme per coprirli. Le pagine oscurate diventano un’immagine: il testo coperto viene eliminato davvero, ma su quelle pagine non si potrà più selezionare o cercare il testo.</small>
+<div class="wmr" style="justify-content:center"><button class="btn" id="rdUndo">↶ Togli l’ultimo</button><button class="btn" id="rdClr">Pulisci questa pagina</button><span id="rdCnt"></span></div>
 </div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">

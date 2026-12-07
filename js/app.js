@@ -1,7 +1,7 @@
 /* PDF·MIX — codice dell'app. Le librerie sono in lib/, lo stile in css/style.css */
 const $=s=>document.querySelector(s);
 const BW=150,BH=190;
-const SEL=new Set();let selMode=false,selAnchor=null;
+const SEL=new Set(),RD=new Map();let selMode=false,selAnchor=null;
 let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
@@ -107,7 +107,7 @@ function thumbHTML(p){
   const st=`width:${w*s/BW*100}%;height:${h*s/BH*100}%;left:${(BW-w*s)/2/BW*100}%;top:${(BH-h*s)/2/BH*100}%;transform:rotate(${p.rot}deg)`;
   return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
 }
-function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
+function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
   const has=pages.length>0;
   $("#drop").classList.toggle("hide",has);$("#work").classList.toggle("hide",!(has||hist.length||fut.length));
@@ -219,7 +219,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pv,#cf,#dv,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pv,#cf,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -326,7 +326,8 @@ async function showPreview(bytes,name,count,raster,title){
 function rangeTag(ix){const r=[];for(let k=0;k<ix.length;){let j=k;while(j+1<ix.length&&ix[j+1]===ix[j]+1)j++;r.push(j>k?`${ix[k]+1}-${ix[j]+1}`:`${ix[k]+1}`);k=j+1}const t=r.join("_");return t.length>40?t.slice(0,40)+"…":t}
 /* costruisce un PDF con le pagine del lavoro (tutte, o solo le posizioni in "only") */
 async function buildPdf(only){
-  const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create(),cache={};let raster=0;
+  const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create({updateMetadata:!MD.clean}),cache={};let raster=0;
+  if(MD.title.trim())out.setTitle(MD.title.trim());if(MD.author.trim())out.setAuthor(MD.author.trim());
   W=null;SIG.emb={};
   if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
   const tot=only?only.size:pages.length;let k=-1;TXF=null;
@@ -334,6 +335,19 @@ async function buildPdf(only){
     if(only&&!only.has(pi))continue;
     k++;
     if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
+    const rr=RD.get(p.id);
+    if(rr&&rr.length){
+      /* pagina oscurata: diventa un'immagine con i rettangoli neri «bruciati» dentro */
+      const S=sources[p.src];if(!S.doc)throw new Error("file non leggibile: "+S.name);
+      const pg=await S.doc.getPage(p.n),rot=(pg.rotate+p.rot)%360,v1=pg.getViewport({scale:1,rotation:rot}),sc=Math.min(2.5,3000/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
+      const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+      const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:cx,viewport:v}).promise;
+      cx.fillStyle="#000";for(const r of rr)cx.fillRect(Math.floor(r.x*c.width)-1,Math.floor(r.y*c.height)-1,Math.ceil(r.w*c.width)+2,Math.ceil(r.h*c.height)+2);
+      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.9)),im=await out.embedJpg(await jb.arrayBuffer());
+      const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
+      await wmApply(np,pi,0);await sigApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
+    }
     const S=sources[p.src];
     if(S.enc||!S.lib){
       if(!S.doc)throw new Error("file non leggibile: "+S.name);
@@ -512,6 +526,75 @@ $("#immar").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if
 if(matchMedia("(pointer:coarse)").matches)document.querySelectorAll(".camb").forEach(b=>b.classList.remove("hide"));
 document.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>$("#cam").click());
 $("#cam").onchange=e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)addGuard(fl)};
+/* ---- informazioni nascoste (metadati) ---- */
+const MD={clean:true,title:"",author:""};
+try{const v=JSON.parse(localStorage.getItem("pdfmix_md")||"{}");if(typeof v.clean==="boolean")MD.clean=v.clean}catch(e){}
+function syncMd(){$("#mdClean").checked=MD.clean;$("#mdTitle").value=MD.title;$("#mdAuthor").value=MD.author}
+$("#mdClean").onchange=e=>{MD.clean=e.target.checked;try{localStorage.setItem("pdfmix_md",JSON.stringify({clean:MD.clean}))}catch(err){}};
+$("#mdTitle").oninput=e=>{MD.title=e.target.value};$("#mdAuthor").oninput=e=>{MD.author=e.target.value};
+function fileMeta(S){
+  const L=S.lib,d=x=>x?x.toLocaleString("it-IT"):"",o={};if(!L)return o;
+  const g=(k,f)=>{try{const v=f();if(v)o[k]=String(v)}catch(e){}};
+  g("Titolo",()=>L.getTitle());g("Autore",()=>L.getAuthor());g("Oggetto",()=>L.getSubject());g("Parole chiave",()=>L.getKeywords());
+  g("Creato con",()=>L.getCreator());g("Prodotto da",()=>L.getProducer());g("Creato il",()=>d(L.getCreationDate()));g("Modificato il",()=>d(L.getModificationDate()));
+  g("Metadati XMP",()=>L.catalog.get(PDFLib.PDFName.of("Metadata"))?"presenti":"");
+  let an=0;try{for(const pg of L.getPages()){const a=pg.node.Annots();if(a)an+=a.size()}}catch(e){}if(an)o["Note e link nelle pagine"]=String(an);
+  return o;
+}
+$("#mdShow").onclick=()=>{
+  const box=$("#mdlist");box.classList.remove("hide");
+  if(!sources.length){box.textContent="Aggiungi prima dei file.";return}
+  box.innerHTML=sources.map(S=>{const m=fileMeta(S),e=Object.entries(m);return `<div class="mf"><b>${esc(S.name)}</b>${S.img?" <small>(da immagine)</small>":""}${e.length?`<dl>${e.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"<div><small>Nessuna informazione nascosta trovata.</small></div>"}</div>`}).join("")+"<small>Nel PDF finale non passano autore, titolo, date e programmi dei file originali. Le note e i link restano sulle pagine.</small>";
+};
+/* ---- oscuramento: rettangoli neri per pagina, in frazioni della pagina come si vede ---- */
+let rdCur=0,rdTok=0,rdTask=null,rdDraw=null;
+function openRd(){
+  if(!pages.length)return;
+  const ix=selIdx().filter(i=>!pages[i].blank),first=pages.findIndex(p=>!p.blank);
+  if(first<0){toast("Non ci sono pagine da oscurare");return}
+  rdCur=ix.length?ix[0]:first;$("#rd").classList.remove("hide");rdPage();
+}
+function closeRd(){rdTok++;$("#rd").classList.add("hide");render()}
+function rdStep(d){let i=rdCur;do{i+=d}while(i>=0&&i<pages.length&&pages[i].blank);if(i>=0&&i<pages.length){rdCur=i;rdPage()}}
+function rdBoxes(){
+  const p=pages[rdCur],rr=p?RD.get(p.id)||[]:[];
+  $("#rdov").innerHTML=rr.map((r,k)=>`<div class="rr" style="left:${r.x*100}%;top:${r.y*100}%;width:${r.w*100}%;height:${r.h*100}%"><button data-k="${k}" aria-label="Togli questo rettangolo">✕</button></div>`).join("");
+  $("#rdCnt").textContent=rr.length?`${rr.length} rettangol${rr.length===1?"o":"i"} su questa pagina`:"";
+}
+async function rdPage(){
+  const tok=++rdTok,p=pages[rdCur];if(!p)return;
+  if(rdTask){try{rdTask.cancel()}catch(e){}rdTask=null}
+  $("#rdNum").textContent=`Pagina ${rdCur+1} di ${pages.length}`;rdBoxes();
+  const cv=$("#rdcv"),dpr=Math.min(2,devicePixelRatio||1),cw=$("#rdwrap").clientWidth||360,S=sources[p.src];
+  let pg=null,vw=595,vh=842;
+  try{pg=await S.doc.getPage(p.n);const v=pg.getViewport({scale:1,rotation:(pg.rotate+p.rot)%360});vw=v.width;vh=v.height}catch(e){pg=null}
+  if(tok!==rdTok)return;
+  const sc=cw*dpr/vw;cv.width=Math.round(vw*sc);cv.height=Math.round(vh*sc);
+  const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);
+  if(pg){try{rdTask=pg.render({canvasContext:x,viewport:pg.getViewport({scale:sc,rotation:(pg.rotate+p.rot)%360})});await rdTask.promise}catch(e){}}
+}
+const rdPt=e=>{const r=$("#rdov").getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
+$("#rdov").addEventListener("pointerdown",e=>{
+  if(e.target.closest("button"))return;e.preventDefault();
+  const a=rdPt(e),el=document.createElement("div");el.className="rr tmp";$("#rdov").appendChild(el);
+  rdDraw={a,b:a,el};$("#rdov").setPointerCapture(e.pointerId);
+});
+$("#rdov").addEventListener("pointermove",e=>{
+  if(!rdDraw)return;rdDraw.b=rdPt(e);const{a,b,el}=rdDraw;
+  Object.assign(el.style,{left:Math.min(a.x,b.x)*100+"%",top:Math.min(a.y,b.y)*100+"%",width:Math.abs(b.x-a.x)*100+"%",height:Math.abs(b.y-a.y)*100+"%"});
+});
+const rdEnd=e=>{
+  if(!rdDraw)return;const{a,b}=rdDraw;rdDraw=null;
+  const r={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)},p=pages[rdCur];
+  if(p&&r.w>.01&&r.h>.005){RD.set(p.id,[...(RD.get(p.id)||[]),r])}
+  rdBoxes();
+};
+$("#rdov").addEventListener("pointerup",rdEnd);$("#rdov").addEventListener("pointercancel",()=>{rdDraw=null;rdBoxes()});
+$("#rdov").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;const p=pages[rdCur],rr=[...(RD.get(p.id)||[])];rr.splice(+b.dataset.k,1);rr.length?RD.set(p.id,rr):RD.delete(p.id);rdBoxes()});
+$("#rdUndo").onclick=()=>{const p=pages[rdCur],rr=[...(RD.get(p.id)||[])];rr.pop();rr.length?RD.set(p.id,rr):RD.delete(p.id);rdBoxes()};
+$("#rdClr").onclick=()=>{RD.delete(pages[rdCur].id);rdBoxes()};
+$("#rdPrev").onclick=()=>rdStep(-1);$("#rdNext").onclick=()=>rdStep(1);
+$("#rdbtn").onclick=openRd;$("#rdx").onclick=closeRd;
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -530,13 +613,13 @@ $("#cfok").onclick=()=>{const f=cfFn;closeCf();if(f)f()};
 $("#cfno").onclick=closeCf;
 $("#cf").onclick=e=>{if(e.target===$("#cf"))closeCf()};
 const closeSt=()=>$("#st").classList.add("hide");
-$("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();$("#st").classList.remove("hide")};
+$("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#st").classList.remove("hide")};
 $("#stx").onclick=closeSt;
 $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#dv"))closeDv();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 (()=>{const n=8,cx=32,cy=30,ro=24,ri=18;let d="";for(let i=0;i<n;i++){const a=i*2*Math.PI/n,pt=(da,r)=>(cx+r*Math.cos(a+da)).toFixed(1)+","+(cy+r*Math.sin(a+da)).toFixed(1);d+=(i?"L":"M")+pt(-.3,ri)+"L"+pt(-.17,ro)+"L"+pt(.17,ro)+"L"+pt(.3,ri)}$("#gp").setAttribute("d",d+"Z")})();
 
 /* ---- filigrana ---- */

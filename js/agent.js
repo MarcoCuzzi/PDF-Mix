@@ -20,7 +20,7 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p)})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),redacted:(RD.get(p.id)||[]).length>0})),
     files:sources.map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
@@ -114,6 +114,16 @@ const T=[
  execute:async(a)=>{const msg=a.enabled?"Imposta intestazione e piè di pagina":"Togli intestazione e piè di pagina";
   return run(msg,()=>{TX.hf=!!a.enabled;if(typeof a.header==="string")TX.head=a.header;if(typeof a.footer==="string")TX.foot=a.footer;if(a.header_align)TX.ha=a.header_align;if(a.footer_align)TX.fa=a.footer_align;syncTx()},
    a.enabled?"Intestazione e piè di pagina impostati.":"Intestazione e piè di pagina tolti.",()=>({enabled:TX.hf,header:TX.head,header_align:TX.ha,footer:TX.foot,footer_align:TX.fa}))}},
+
+{name:"get_metadata",
+ description:"List the hidden information inside each loaded file (title, author, subject, keywords, creating program, dates, XMP, number of notes/links) and the settings for the final PDF. Useful before sharing a document. Redaction (black boxes) is only done by the user by hand, with the «▮ Oscura» button.",
+ inputSchema:{type:"object",properties:{}},
+ execute:async()=>ok("Informazioni nascoste nei file e impostazioni del PDF finale:",{files:sources.map(S=>({name:S.name,metadata:fileMeta(S)})),output:{clean:MD.clean,title:MD.title,author:MD.author},note:"Il PDF finale non riporta mai autore, titolo, date e programmi dei file originali."})},
+
+{name:"set_output_metadata",
+ description:"Set the hidden information of the final PDF. clean:true writes no date and no program name; title and author are written only if given (empty string removes them).",
+ inputSchema:{type:"object",properties:{clean:{type:"boolean"},title:{type:"string",maxLength:120},author:{type:"string",maxLength:80}}},
+ execute:async(a={})=>run("Imposta le informazioni nascoste del PDF finale",()=>{if(typeof a.clean==="boolean"){MD.clean=a.clean;try{localStorage.setItem("pdfmix_md",JSON.stringify({clean:MD.clean}))}catch(e){}}if(typeof a.title==="string")MD.title=a.title;if(typeof a.author==="string")MD.author=a.author;syncMd()},"Impostazioni aggiornate.",()=>({clean:MD.clean,title:MD.title,author:MD.author}))},
 
 {name:"set_output_name",
  description:"Set the file name of the final PDF.",
