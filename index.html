@@ -21,8 +21,8 @@
 <div id="drop" class="sk">
 <svg width="70" height="70" viewBox="0 0 70 70" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="8" width="38" height="52" rx="4" fill="var(--card)"/><rect x="20" y="16" width="38" height="52" rx="4" fill="var(--card)" stroke="var(--hot)"/><path d="M32 42h16M32 50h10" stroke="var(--cool)"/></svg>
 <h2>Trascina qui i tuoi PDF</h2>
-<p class="tag">oppure scegli i file dal dispositivo</p>
-<p><button class="btn hot big pulse" data-pick>＋ Aggiungi PDF</button></p>
+<p class="tag">oppure scegli i file dal dispositivo · anche foto e immagini JPG o PNG</p>
+<p><button class="btn hot big pulse" data-pick>＋ Aggiungi PDF</button> <button class="btn big camb hide" data-cam>📷 Scatta foto</button></p>
 <div class="steps"><span><b>1</b>aggiungi</span><span><b>2</b>riordina e ruota</span><span><b>3</b>scarica</span></div>
 </div>
 
@@ -31,6 +31,7 @@
 <button class="btn" id="undo" title="Annulla l’ultima modifica (Ctrl+Z)">↶ Indietro</button>
 <button class="btn" id="redo" title="Rifai (Ctrl+Y)">↷ Avanti</button>
 <button class="btn" data-pick>＋ Altri PDF</button>
+<button class="btn camb hide" data-cam>📷 Foto</button>
 <button class="btn" id="blank">▭ Pagina bianca</button>
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga">▦ Raggruppa</button>
 <button class="btn" id="splitbtn" title="Dividi le pagine in più PDF">✂ Dividi</button>
@@ -47,7 +48,8 @@
 <div id="grid"></div>
 </div>
 </div>
-<input type="file" id="file" accept="application/pdf,.pdf" multiple class="hide">
+<input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple class="hide">
+<input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>
@@ -82,6 +84,10 @@
 <div class="wmr"><span>In basso</span><input type="text" id="hfFoot" class="tx" maxlength="120" placeholder="es. Mario Rossi · {data}" spellcheck="false"></div>
 <div class="wmr hfal" data-w="fa"><span></span><button class="chip" data-a="l">Sinistra</button><button class="chip" data-a="c">Centro</button><button class="chip" data-a="r">Destra</button></div>
 </div></div>
+<div class="opt" style="display:block"><span><b>Pagine dalle immagini</b><small>Come diventano pagine le foto e le immagini che aggiungi (vale per quelle aggiunte da ora in poi).</small></span>
+<div class="wmr" id="imfmt"><span>Formato</span><button class="chip" data-f="fit">Come l’immagine</button><button class="chip" data-f="a4">A4</button><button class="chip" data-f="letter">Lettera</button></div>
+<div class="wmr" id="immar"><span>Margine</span><button class="chip" data-m="0">Nessuno</button><button class="chip" data-m="18">Piccolo</button><button class="chip" data-m="40">Medio</button></div>
+</div>
 <div id="txtcommon" class="opt hide" style="display:block"><canvas id="txprev" width="238" height="337" aria-label="Anteprima di numeri e intestazioni"></canvas>
 <div class="wmr"><span>Dimensione</span><input type="range" id="txSize" min="7" max="20"><b id="txSizeV"></b><span>Colore</span><input type="color" id="txColor" aria-label="Colore del testo"></div>
 <small id="txinfo" style="color:var(--soft);font-size:12px"></small>

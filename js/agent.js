@@ -20,8 +20,8 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p)})),
-    files:sources.map(s=>({name:s.name,pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p)})),
+    files:sources.map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
     page_numbers:TX.pn?{position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start}:null,
@@ -50,7 +50,7 @@ const T=[
   return ok(`Selezionate ${SEL.size} pagine: ${selIdx().map(i=>i+1).join(", ")}.`)}catch(e){return fail(e.message)}}},
 
 {name:"open_file_picker",
- description:"Open the browser's file chooser so the user can add PDF files. Files cannot be passed through tools: the user picks them. Browsers may block this without a recent user click; in that case ask the user to press «Aggiungi PDF» or drop files on the page.",
+ description:"Open the browser's file chooser so the user can add PDF files or JPG/PNG images (each image becomes a page). Files cannot be passed through tools: the user picks them. Browsers may block this without a recent user click; in that case ask the user to press «Aggiungi PDF» or drop files on the page.",
  inputSchema:{type:"object",properties:{}},
  execute:async()=>{$("#file").click();return ok("Ho chiesto di aprire la finestra di scelta dei file. Se non è comparsa, chiedi all'utente di premere «Aggiungi PDF» o di trascinare i file nella pagina, poi usa get_state.")}},
 
