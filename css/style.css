@@ -183,12 +183,23 @@ body.noanim .pulse{animation:none!important}
 #fmlist .ff label{color:var(--soft);word-break:break-word}
 #fmlist .ff input[type=text],#fmlist .ff select{font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);min-width:0}
 #fmlist h4{margin:6px 0 2px;font-size:14px}
-/* telefono: tirare giù la pagina non deve ricaricarla (si perderebbe il lavoro) */
-html,body{overscroll-behavior-y:none}
 /* modalità anonima e segnale di salvataggio */
-.anon{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;font-size:26px;line-height:1;padding:6px 8px;border:2.5px solid transparent;border-radius:12px;background:none;color:var(--ink);cursor:pointer;opacity:.55;flex:none}
-.anon span{font-size:10px;font-weight:700}
-.anon:hover{opacity:.9}
-.anon.on{opacity:1;border-color:var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink)}
 .astag{font:inherit;font-size:11px;font-weight:700;border:1.5px dashed var(--soft);border-radius:8px;background:none;color:var(--soft);padding:4px 7px;cursor:pointer;white-space:nowrap}
 .astag.anon-on{color:var(--ink);border-style:solid;border-color:var(--ink)}
+.hbtns{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+.anon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:58px;height:58px;font:inherit;font-size:24px;line-height:1;padding:0;border:2.5px solid var(--ink);border-radius:14px 6px 12px 7px/7px 12px 6px 14px;background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.anon span{font-size:9px;font-weight:700;letter-spacing:.2px}
+.anon:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.anon:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.anon.on{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 var(--hot)}
+@media (max-width:600px){
+  header{gap:8px;align-items:flex-start}
+  header>svg{width:44px;height:44px;margin-top:4px}
+  .tag{font-size:11px}
+  h1{font-size:clamp(32px,10vw,64px)}
+  .hbtns{gap:6px}
+  .anon{width:46px;height:46px;font-size:19px}
+  .anon span{font-size:8px}
+  .gear{width:50px;height:50px}
+  .gear svg{width:50px;height:50px}
+}

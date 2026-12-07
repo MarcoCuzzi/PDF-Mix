@@ -868,7 +868,7 @@ const IDB={db:null,
 AS.on=true;try{AS.on=localStorage.getItem("pdfmix_anon")!=="1"}catch(e){}
 const AS_DAYS=7;
 let asT=null,asBusy=false,asAgain=false,asWarned=false;
-function asSave(){if(!AS.on)return;clearTimeout(asT);asT=setTimeout(asWrite,700)}
+function asSave(){if(!AS.on)return;clearTimeout(asT);asT=setTimeout(asWrite,300)}
 function asState(){
   const wm={...WM};delete wm.cv;if(WM.kind==="image"&&WM.cv){try{wm.img=WM.cv.toDataURL("image/png")}catch(e){}}
   return{v:1,t:Date.now(),nsrc:sources.length,names:sources.map(S=>S.name),pages,uid,rowDef,sizes,fname:$("#fname").value,
@@ -886,6 +886,7 @@ async function asWrite(){
   finally{asBusy=false;if(asAgain){asAgain=false;asSave()}}
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){clearTimeout(asT);asWrite()}});
+window.addEventListener("pagehide",()=>{if(AS.on){clearTimeout(asT);asWrite()}});
 async function asSetOn(on,quiet){
   AS.on=on;try{localStorage.setItem("pdfmix_anon",on?"0":"1")}catch(e){}asUi();
   if(on){AS.saved=0;asSave();if(!quiet)toast("💾 Il lavoro viene ricordato su questo dispositivo")}
