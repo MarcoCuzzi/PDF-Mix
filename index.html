@@ -33,6 +33,7 @@
 <button class="btn" data-pick>＋ Altri PDF</button>
 <button class="btn" id="blank">▭ Pagina bianca</button>
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga">▦ Raggruppa</button>
+<button class="btn" id="splitbtn" title="Dividi le pagine in più PDF">✂ Dividi</button>
 <button class="btn" id="selbtn" aria-pressed="false" title="Scegli più pagine per agire su tutte insieme">☑ Seleziona</button>
 <button class="btn" id="clear">🗑 Svuota</button>
 <span class="sp"></span>
@@ -72,6 +73,17 @@
 <div class="wmr"><button class="btn" id="sigNew">＋ Nuova firma</button><button class="btn cool" id="sigPlace">✍ Posiziona sul PDF</button></div>
 <small id="sigc" style="color:var(--soft);font-size:12px"></small></div>
 <div class="opt"><span><b>Tema</b></span><span><button class="chip" data-t="auto">Auto</button> <button class="chip" data-t="light">Chiaro</button> <button class="chip" data-t="dark">Scuro</button></span></div></div></div>
+<div id="dv" class="ov hide" style="z-index:22" role="dialog" aria-modal="true" aria-labelledby="dvt"><div class="box sk">
+<div class="ph"><b id="dvt" style="font-size:20px">✂ Dividi in più file</b><button class="btn" id="dvx" aria-label="Chiudi">✕</button></div>
+<div role="radiogroup" aria-label="Come dividere">
+<label class="opt"><span><b>Una pagina per file</b><small>Ogni pagina diventa un PDF a sé.</small></span><input type="radio" name="dvm" value="one"></label>
+<label class="opt"><span><b>Ogni <input id="dvn" type="number" min="1" value="2" inputmode="numeric" aria-label="Pagine per file"> pagine</b><small>L’ultimo file può averne meno.</small></span><input type="radio" name="dvm" value="every" checked></label>
+<label class="opt"><span><b>Per intervalli</b><small>Un file per gruppo, separati da «/». Es. 1-3 / 4-10 / 11-</small><input id="dvr" placeholder="1-3 / 4-10 / 11-" aria-label="Intervalli" spellcheck="false"></span><input type="radio" name="dvm" value="ranges"></label>
+</div>
+<p class="hint" id="dvinfo" aria-live="polite"></p>
+<ol id="dvlist"></ol>
+<div class="pf"><button class="btn" id="dvno">Annulla</button><button class="btn cool big" id="dvok">⬇ Scarica</button></div>
+</div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">
 <div class="ph"><b style="font-size:18px">✍ Nuova firma</b><button class="btn" id="spx" aria-label="Chiudi">✕</button></div>

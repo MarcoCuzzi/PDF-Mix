@@ -124,6 +124,20 @@ const T=[
   const open=!$("#pv").classList.contains("hide");
   return open?ok(`Anteprima delle pagine ${lst} aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("estrazione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}},
 
+{name:"split_pdf",
+ description:"Prepare splitting the workspace into several PDFs and open the split window, where the user checks the file list and presses «Scarica» (one PDF, or a zip if there are more). mode: 'one' (one page per file), 'every' (every N pages, give 'every'), or 'ranges' (give 'ranges' like '1-3 / 4-10 / 11-'). Optional 'names' sets the file names in order.",
+ inputSchema:{type:"object",properties:{mode:{type:"string",enum:["one","every","ranges"]},every:{type:"integer",minimum:1},ranges:{type:"string"},names:{type:"array",items:{type:"string",maxLength:120}}},required:["mode"]},
+ execute:async(a)=>{try{needPages();
+  if(a.mode==="every"&&!a.every)return fail("con mode 'every' serve 'every' (pagine per file)");
+  if(a.mode==="ranges"&&!(a.ranges||"").trim())return fail("con mode 'ranges' serve 'ranges', es. '1-3 / 4-10 / 11-'");
+  const r=document.querySelector(`input[name="dvm"][value="${a.mode}"]`);if(!r)return fail("modo non valido");
+  r.checked=true;if(a.every)$("#dvn").value=a.every;if(a.ranges)$("#dvr").value=a.ranges;
+  openDv();
+  if(Array.isArray(a.names))a.names.forEach((n,k)=>{if(DV[k]&&String(n).trim())DV[k].name=String(n).trim()});
+  $("#dvlist").querySelectorAll("input[data-k]").forEach(x=>{x.value=DV[+x.dataset.k].name});
+  if(!DV.length)return fail("con queste impostazioni non risulta nessun file");
+  return ok(`Finestra «Dividi» aperta con ${DV.length} file. Chiedi all'utente di controllare i nomi e premere «Scarica».`,DV.map(f=>({name:f.name,pages:f.ix.map(i=>i+1)})))}catch(e){return fail(e.message)}}},
+
 {name:"merge_and_preview",
  description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},

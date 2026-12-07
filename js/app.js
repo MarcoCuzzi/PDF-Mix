@@ -193,7 +193,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pv,#cf,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pv,#cf,#dv,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -298,44 +298,121 @@ async function showPreview(bytes,name,count,raster,title){
 }
 /* testo breve per un elenco di posizioni (0-based): [0,1,2,6] → "1-3_7" */
 function rangeTag(ix){const r=[];for(let k=0;k<ix.length;){let j=k;while(j+1<ix.length&&ix[j+1]===ix[j]+1)j++;r.push(j>k?`${ix[k]+1}-${ix[j]+1}`:`${ix[k]+1}`);k=j+1}const t=r.join("_");return t.length>40?t.slice(0,40)+"…":t}
+/* costruisce un PDF con le pagine del lavoro (tutte, o solo le posizioni in "only") */
+async function buildPdf(only){
+  const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create(),cache={};let raster=0;
+  W=null;SIG.emb={};
+  if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
+  for(const [pi,p] of pages.entries()){
+    if(only&&!only.has(pi))continue;
+    if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);continue}
+    const S=sources[p.src];
+    if(S.enc||!S.lib){
+      if(!S.doc)throw new Error("file non leggibile: "+S.name);
+      const pg=await S.doc.getPage(p.n),v1=pg.getViewport({scale:1}),sc=Math.min(2,2400/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc});
+      const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+      const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:cx,viewport:v}).promise;
+      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));
+      const im=await out.embedJpg(await jb.arrayBuffer());
+      const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
+      np.setRotation(degrees(p.rot));await wmApply(np,pi,p.rot);await sigApply(out,np,p,p.rot);raster++;continue;
+    }
+    const[cp]=await out.copyPages(S.lib,[p.n-1]);
+    const ex=cp.getRotation().angle;cp.setRotation(degrees((ex+p.rot)%360));
+    out.addPage(cp);await wmApply(cp,pi,ex+p.rot);await sigApply(out,cp,p,ex+p.rot);
+  }
+  const bytes=await out.save();
+  if(!bytes||bytes.length<200||!out.getPageCount())throw new Error("il file risultante è vuoto");
+  return{bytes,count:out.getPageCount(),raster};
+}
 async function doMerge(opt={}){
   const btn=$("#merge");if(!pages.length)return;
   const only=Array.isArray(opt.idx)?new Set(opt.idx):null;if(only&&!only.size)return;
   btn.disabled=true;btn.textContent="⏳ Un attimo…";
   try{
-    const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create(),cache={};let raster=0;
-    W=null;SIG.emb={};
-    if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
-    for(const [pi,p] of pages.entries()){
-      if(only&&!only.has(pi))continue;
-      if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);continue}
-      const S=sources[p.src];
-      if(S.enc||!S.lib){
-        if(!S.doc)throw new Error("file non leggibile: "+S.name);
-        const pg=await S.doc.getPage(p.n),v1=pg.getViewport({scale:1}),sc=Math.min(2,2400/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc});
-        const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
-        const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
-        await pg.render({canvasContext:cx,viewport:v}).promise;
-        const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));
-        const im=await out.embedJpg(await jb.arrayBuffer());
-        const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
-        np.setRotation(degrees(p.rot));await wmApply(np,pi,p.rot);await sigApply(out,np,p,p.rot);raster++;continue;
-      }
-      const[cp]=await out.copyPages(S.lib,[p.n-1]);
-      const ex=cp.getRotation().angle;cp.setRotation(degrees((ex+p.rot)%360));
-      out.addPage(cp);await wmApply(cp,pi,ex+p.rot);await sigApply(out,cp,p,ex+p.rot);
-    }
-    const bytes=await out.save();
-    if(!bytes||bytes.length<200||!out.getPageCount())throw new Error("il file risultante è vuoto");
-    let name=($("#fname").value.trim()||"unito").replace(/[\\/:*?"<>|]/g,"_").replace(/\.pdf$/i,"");
+    const{bytes,count,raster}=await buildPdf(only);
+    let name=baseName();
     if(only)name+="_pagine-"+rangeTag([...only].sort((a,b)=>a-b));
     name+=".pdf";
-    showPreview(bytes,name,out.getPageCount(),raster,only?"Anteprima delle pagine estratte":"");
+    showPreview(bytes,name,count,raster,only?"Anteprima delle pagine estratte":"");
   }catch(e){toast((only?"Estrazione":"Unione")+" non riuscita: "+(e&&e.message||e))}
   finally{btn.disabled=false;btn.textContent="⬇ Unisci e scarica"}
 }
+const baseName=()=>($("#fname").value.trim()||"unito").replace(/[\\/:*?"<>|]/g,"_").replace(/\.pdf$/i,"");
 $("#merge").onclick=()=>{const nm=($("#fname").value.trim()||"unito").replace(/\.pdf$/i,"");guard(`Unisci ${pages.length} pagine in «${nm}.pdf» e apri l’anteprima${WM.on?` (con filigrana su ${wmSet().size} pagine)`:""}${sigN()?` · con ${sigN()} ${sigN()===1?"firma":"firme"}`:""}`,doMerge)};
 
+/* ---- dividi in più file, con zip creato nel browser ---- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+/* zip senza compressione (i PDF sono già compressi): files = [{name, data:Uint8Array}] */
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[],d=new Date();let off=0;
+  const tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){
+    const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);
+    h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);
+    c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+sz;
+  }
+  const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:"application/zip"});
+}
+function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+/* gruppi di posizioni (0-based) secondo il modo scelto */
+function splitGroups(mode,n,ranges){
+  const t=pages.length,g=[];
+  if(mode==="one")for(let i=0;i<t;i++)g.push([i]);
+  else if(mode==="every"){const k=Math.max(1,Math.floor(+n)||1);for(let i=0;i<t;i+=k)g.push(Array.from({length:Math.min(k,t-i)},(_,j)=>i+j))}
+  else for(const seg of String(ranges||"").split(/[\/;|\n]+/)){const st=[...rangeSet(seg,t)].sort((a,b)=>a-b);if(st.length)g.push(st)}
+  return g;
+}
+let DV=[];
+function dvMode(){return(document.querySelector('input[name="dvm"]:checked')||{}).value||"every"}
+function dvCalc(){
+  const mode=dvMode(),g=splitGroups(mode,$("#dvn").value,$("#dvr").value),b=baseName();
+  DV=g.map(ix=>({ix,name:`${b}_${rangeTag(ix)}.pdf`}));
+  const used=new Set(g.flat()),miss=pages.length-used.size;
+  $("#dvinfo").textContent=g.length?`${g.length} file`+(mode==="ranges"&&miss>0?` · ${miss} pagin${miss===1?"a":"e"} non inclus${miss===1?"a":"e"}`:"")+" · puoi cambiare i nomi qui sotto":(mode==="ranges"?"Scrivi gli intervalli, es. 1-3 / 4-10 / 11-":"Nessun file da creare");
+  $("#dvlist").innerHTML=DV.map((f,k)=>`<li><input data-k="${k}" value="${esc(f.name)}" aria-label="Nome del file ${k+1}" spellcheck="false"><small>${f.ix.length===1?"pag. "+(f.ix[0]+1):"pag. "+rangeTag(f.ix).replace(/_/g,", ")+" · "+f.ix.length}</small></li>`).join("");
+  $("#dvok").disabled=!g.length;$("#dvok").textContent=g.length>1?`⬇ Scarica ${g.length} file (zip)`:"⬇ Scarica";
+}
+function openDv(){if(!pages.length)return;$("#dv").classList.remove("hide");dvCalc()}
+function closeDv(){$("#dv").classList.add("hide")}
+$("#splitbtn").onclick=openDv;$("#dvx").onclick=closeDv;$("#dvno").onclick=closeDv;
+$("#dv").addEventListener("click",e=>{if(e.target.id==="dv")closeDv()});
+$("#dv").addEventListener("input",e=>{
+  if(e.target.dataset.k!==undefined){DV[+e.target.dataset.k].name=e.target.value;return}
+  if(e.target.id==="dvn")document.querySelector('input[name="dvm"][value="every"]').checked=true;
+  if(e.target.id==="dvr")document.querySelector('input[name="dvm"][value="ranges"]').checked=true;
+  dvCalc();
+});
+$("#dv").addEventListener("change",e=>{if(e.target.name==="dvm")dvCalc()});
+async function dvRun(){
+  const list=DV.slice(),btn=$("#dvok");if(!list.length)return;
+  const seen=new Map(),files=[];
+  btn.disabled=true;
+  try{
+    for(const[k,f]of list.entries()){
+      btn.textContent=`⏳ ${k+1} / ${list.length}…`;
+      const{bytes}=await buildPdf(new Set(f.ix));
+      let nm=(f.name.trim()||`${baseName()}_${k+1}`).replace(/[\\/:*?"<>|]/g,"_");if(!/\.pdf$/i.test(nm))nm+=".pdf";
+      const c=seen.get(nm.toLowerCase())||0;seen.set(nm.toLowerCase(),c+1);if(c)nm=nm.replace(/\.pdf$/i,`_${c+1}.pdf`);
+      files.push({name:nm,data:bytes});
+    }
+    if(files.length===1)saveBytes(files[0].data,files[0].name);
+    else saveBlob(makeZip(files),`${baseName()}_divisi.zip`);
+    closeDv();toast(files.length===1?"Fatto! PDF pronto ✦":`Fatto! ${files.length} PDF nello zip ✦`);
+  }catch(e){toast("Divisione non riuscita: "+(e&&e.message||e))}
+  finally{btn.disabled=false;dvCalc()}
+}
+$("#dvok").onclick=()=>{const k=DV.length;if(!k)return;guard(`Dividi ${pages.length} pagine in ${k} file e scarica ${k>1?"uno zip":"il PDF"}`,dvRun)};
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -360,7 +437,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#dv"))closeDv();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 (()=>{const n=8,cx=32,cy=30,ro=24,ri=18;let d="";for(let i=0;i<n;i++){const a=i*2*Math.PI/n,pt=(da,r)=>(cx+r*Math.cos(a+da)).toFixed(1)+","+(cy+r*Math.sin(a+da)).toFixed(1);d+=(i?"L":"M")+pt(-.3,ri)+"L"+pt(-.17,ro)+"L"+pt(.17,ro)+"L"+pt(.3,ri)}$("#gp").setAttribute("d",d+"Z")})();
 
 /* ---- filigrana ---- */
