@@ -57,6 +57,7 @@
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
+<label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Se la pagina si chiude o si ricarica, puoi riprendere da dove eri rimasto. I file restano salvati solo nel browser di questo dispositivo finché non svuoti il lavoro o spegni l’opzione: non usarla su computer condivisi.</small></span><input type="checkbox" id="asOn" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>
 <div class="opt" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span><b>Filigrana</b><small>Aggiunge un testo o un’immagine sulle pagine del PDF finale.</small></span><input type="checkbox" id="wmOn" class="sw"></div>
 <div id="wmset" class="hide">
@@ -155,6 +156,11 @@
 <form id="pwf" class="wmr"><input type="password" id="pwIn" class="tx" autocomplete="off" aria-label="Password del PDF"><button class="btn cool" type="submit">Apri</button></form>
 <small style="color:var(--soft);font-size:11px;display:block">La password resta solo in questa pagina e non viene salvata. Il PDF finale non avrà password: le pagine di questo file diventano immagini.</small>
 <div class="pf"><button class="btn" id="pwno" type="button">Non aggiungere questo file</button></div>
+</div></div>
+<div id="asr" class="ov hide" style="z-index:31" role="dialog" aria-modal="true" aria-labelledby="asrt"><div class="box sk">
+<div class="ph"><b id="asrt" style="font-size:20px">📂 Riprendi il lavoro?</b></div>
+<p id="asrmsg"></p>
+<div class="pf"><button class="btn" id="asrNo">Ricomincia da capo</button><button class="btn cool big" id="asrYes">Riprendi</button></div>
 </div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">

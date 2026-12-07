@@ -1,7 +1,7 @@
 /* PDF·MIX — codice dell'app. Le librerie sono in lib/, lo stile in css/style.css */
 const $=s=>document.querySelector(s);
 const BW=150,BH=190;
-const SEL=new Set(),RD=new Map(),FV=new Map();let TB=[],tbUid=0;let selMode=false,selAnchor=null;
+const SEL=new Set(),RD=new Map(),FV=new Map(),AS={on:false,saved:0,hinted:false};let TB=[],tbUid=0;let selMode=false,selAnchor=null;
 let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
@@ -36,6 +36,26 @@ async function imgToPdf(f){
     return(await d.save()).buffer;
   }finally{URL.revokeObjectURL(u)}
 }
+/* apre un file (PDF o immagine già convertita) come nuova fonte; null se l'utente rinuncia alla password */
+async function openSource(name,buf,img){
+  const si=sources.push({name,buf,doc:null,lib:null,enc:false,img})-1;
+  try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted;try{sources[si].nf=L.isEncrypted?0:L.getForm().getFields().length}catch(e){sources[si].nf=0};fmSyncBtn()}catch(e){}
+  let doc=null,n;
+  try{doc=await pdfOpen(new Uint8Array(buf.slice(0)));n=doc.numPages;sources[si].doc=doc}
+  catch(e){
+    if(e&&e.name==="PasswordException"){
+      /* chiede la password finché è giusta o l'utente rinuncia */
+      let msg=`«${name}» è protetto: scrivi la password per aprirlo.`;
+      for(;;){
+        const pw=await askPassword(msg);
+        if(pw===null){sources.splice(si,1);fmSyncBtn();return null}
+        try{doc=await pdfOpen(new Uint8Array(buf.slice(0)),pw);n=doc.numPages;Object.assign(sources[si],{doc,pw,enc:true,nf:0});break}
+        catch(e2){msg=e2&&e2.name==="PasswordException"?"Password sbagliata, riprova.":`Non riesco ad aprire «${name}».`}
+      }
+    }else n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount();
+  }
+  return{si,doc,n};
+}
 async function addFiles(files){
   let committed=false;
   for(const f of files){
@@ -43,29 +63,15 @@ async function addFiles(files){
     if(!isPdf(f)&&!img){toast(`«${f.name}» non è un PDF né un’immagine JPG o PNG`);continue}
     try{
       const buf=img?await imgToPdf(f):await f.arrayBuffer();
-      const si=sources.push({name:f.name,buf,doc:null,lib:null,enc:false,img})-1;
-      try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted;try{sources[si].nf=L.isEncrypted?0:L.getForm().getFields().length}catch(e){sources[si].nf=0};fmSyncBtn()}catch(e){}
-      let doc=null,n;
-      try{doc=await pdfOpen(new Uint8Array(buf.slice(0)));n=doc.numPages;sources[si].doc=doc}
-      catch(e){
-        if(e&&e.name==="PasswordException"){
-          /* chiede la password finché è giusta o l'utente rinuncia */
-          let msg=`«${f.name}» è protetto: scrivi la password per aprirlo.`;
-          for(;;){
-            const pw=await askPassword(msg);
-            if(pw===null){sources.splice(si,1);fmSyncBtn();toast(`«${f.name}» non aggiunto`);doc=undefined;break}
-            try{doc=await pdfOpen(new Uint8Array(buf.slice(0)),pw);n=doc.numPages;Object.assign(sources[si],{doc,pw,enc:true,nf:0});break}
-            catch(e2){msg=e2&&e2.name==="PasswordException"?"Password sbagliata, riprova.":`Non riesco ad aprire «${f.name}».`}
-          }
-          if(doc===undefined)continue;
-        }else n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount();
-      }
-      const mine=[];if(!committed){commit();committed=true}
+      const r=await openSource(f.name,buf,img);
+      if(!r){toast(`«${f.name}» non aggiunto`);continue}
+      const{si,doc,n}=r,mine=[];if(!committed){commit();committed=true}
       for(let i=1;i<=n;i++){const p={id:++uid,src:si,n:i,rot:0};pages.push(p);mine.push(p)}
       render();
       if(doc)tqAdd(doc,mine);
     }catch(e){toast(img?`Non riesco a leggere l’immagine «${f.name}» (formato non supportato?)`:`Non riesco a leggere «${f.name}» (protetto o danneggiato?)`)}
   }
+  asHint();
 }
 /* coda delle miniature: più worker in parallelo (uno per core, max 3), prima quelle visibili */
 const NW=Math.max(1,Math.min(3,navigator.hardwareConcurrency||2)),TQ=[],SLOT=[];
@@ -121,6 +127,7 @@ function thumbHTML(p){
 }
 function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
+  asSave();
   const has=pages.length>0;
   $("#drop").classList.toggle("hide",has);$("#work").classList.toggle("hide",!(has||hist.length||fut.length));
   $("#undo").disabled=!hist.length;$("#redo").disabled=!fut.length;
@@ -851,7 +858,78 @@ function pwDone(v){$("#pw").classList.add("hide");const r=pwRes;pwRes=null;$("#p
 $("#pwf").onsubmit=e=>{e.preventDefault();pwDone($("#pwIn").value)};
 $("#pwno").onclick=()=>pwDone(null);
 /* ---- avviso prima di chiudere o ricaricare la pagina con del lavoro aperto ---- */
-window.addEventListener("beforeunload",e=>{if(pages.length){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(pages.length&&!AS.on){e.preventDefault();e.returnValue=""}});
+/* ---- ricorda il lavoro: salvataggio automatico in IndexedDB, solo se l'utente lo attiva ---- */
+const IDB={db:null,
+  open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open("pdfmix",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("kv");d.createObjectStore("files")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
+  async run(store,mode,fn){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction(store,mode),st=t.objectStore(store);let res;const q=fn(st);if(q)q.onsuccess=()=>{res=q.result};t.oncomplete=()=>ok(res);t.onerror=t.onabort=()=>ko(t.error)})},
+  get(s,k){return this.run(s,"readonly",st=>st.get(k))},put(s,k,v){return this.run(s,"readwrite",st=>st.put(v,k))},clear(s){return this.run(s,"readwrite",st=>st.clear())}
+};
+try{AS.on=localStorage.getItem("pdfmix_as")==="1"}catch(e){}
+let asT=null,asBusy=false,asAgain=false,asWarned=false;
+function asSave(){if(!AS.on)return;clearTimeout(asT);asT=setTimeout(asWrite,700)}
+function asState(){
+  const wm={...WM};delete wm.cv;if(WM.kind==="image"&&WM.cv){try{wm.img=WM.cv.toDataURL("image/png")}catch(e){}}
+  return{v:1,t:Date.now(),nsrc:sources.length,names:sources.map(S=>S.name),pages,uid,rowDef,sizes,fname:$("#fname").value,
+    TB,tbUid,RD:[...RD],sig:SIG.items,FV:[...FV].map(([k,m])=>[k,[...m]]),FM:{...FM},TX:{...TX},WM:wm,MD:{title:MD.title,author:MD.author},CMP:CMP.level};
+}
+async function asWrite(){
+  if(!AS.on)return;if(asBusy){asAgain=true;return}asBusy=true;
+  try{
+    if(!pages.length){await IDB.clear("files");await IDB.put("kv","state",null);AS.saved=0}
+    else{
+      for(let i=AS.saved;i<sources.length;i++){const S=sources[i];await IDB.put("files",i,{name:S.name,buf:S.buf,img:!!S.img})}
+      AS.saved=sources.length;await IDB.put("kv","state",asState());
+    }
+  }catch(e){if(!asWarned){asWarned=true;toast("⚠ Non riesco a salvare il lavoro su questo dispositivo (spazio pieno?)")}}
+  finally{asBusy=false;if(asAgain){asAgain=false;asSave()}}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){clearTimeout(asT);asWrite()}});
+async function asSetOn(on){
+  AS.on=on;try{localStorage.setItem("pdfmix_as",on?"1":"0")}catch(e){}
+  if(on){AS.saved=0;asSave();toast("Il lavoro verrà ricordato su questo dispositivo ✦")}
+  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}toast("Lavoro salvato cancellato da questo dispositivo")}
+}
+$("#asOn").onchange=e=>asSetOn(e.target.checked);
+/* suggerimento una volta sola, sul telefono, dove una ricarica per sbaglio è più facile */
+function asHint(){
+  if(AS.on||!pages.length||!matchMedia("(pointer:coarse)").matches)return;
+  try{if(localStorage.getItem("pdfmix_ash"))return;localStorage.setItem("pdfmix_ash","1")}catch(e){return}
+  setTimeout(()=>toast("Suggerimento: in ⚙ puoi attivare «Ricorda il lavoro», per non perderlo se la pagina si ricarica"),1500);
+}
+async function asRestore(st){
+  const lost=[];let ok=0;
+  for(let i=0;i<st.nsrc;i++){
+    let f=null;try{f=await IDB.get("files",i)}catch(e){}
+    let r=null;if(f&&f.buf){try{r=await openSource(f.name,f.buf,f.img)}catch(e){r=null}}
+    if(!r||r.si!==i){if(r&&r.si!==i)sources.splice(r.si,1);while(sources.length<i)sources.push({name:"?",dead:true});sources[i]={name:(f&&f.name)||st.names[i]||"?",dead:true,buf:new ArrayBuffer(0)};lost.push(sources[i].name);continue}
+    ok++;
+  }
+  const live=si=>sources[si]&&!sources[si].dead;
+  pages=(st.pages||[]).filter(p=>p.blank||live(p.src));
+  uid=Math.max(st.uid||0,...pages.map(p=>p.id),0);rowDef=st.rowDef||0;sizes=st.sizes||[];hist=[];fut=[];
+  if(st.fname)$("#fname").value=st.fname;
+  TB=st.TB||[];tbUid=st.tbUid||0;RD.clear();(st.RD||[]).forEach(([k,v])=>RD.set(k,v));
+  SIG.items=(st.sig||[]).filter(it=>SIG.list.some(s=>s.id===it.sid));
+  FV.clear();(st.FV||[]).forEach(([k,arr])=>FV.set(k,new Map(arr)));
+  Object.assign(FM,st.FM||{});Object.assign(TX,st.TX||{});Object.assign(MD,st.MD||{});CMP.level=st.CMP||"none";
+  if(st.WM){const w={...st.WM},img=w.img;delete w.img;Object.assign(WM,w);WM.cv=null;
+    if(img){try{const im=new Image();await new Promise((a,b)=>{im.onload=a;im.onerror=b;im.src=img});const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);WM.cv=c}catch(e){WM.on=false}}
+    else if(WM.kind==="image")WM.on=false}
+  AS.saved=0;render();
+  sources.forEach((S,si)=>{if(S.doc)tqAdd(S.doc,pages.filter(p=>!p.blank&&p.src===si))});
+  toast(lost.length?`Ripreso il lavoro. Non recuperati: ${lost.join(", ")}`:`Ripreso il lavoro: ${pages.length} pagine ✦`);
+}
+async function asCheck(){
+  if(!AS.on||!window.indexedDB)return;
+  let st=null;try{st=await IDB.get("kv","state")}catch(e){return}
+  if(!st||!st.pages||!st.pages.length)return;
+  const d=new Date(st.t),files=st.names.length;
+  $("#asrmsg").textContent=`Hai un lavoro salvato su questo dispositivo: ${st.pages.length} pagin${st.pages.length===1?"a":"e"} da ${files} file, del ${d.toLocaleDateString("it-IT")} alle ${d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}.`;
+  $("#asr").classList.remove("hide");
+  $("#asrYes").onclick=async()=>{$("#asr").classList.add("hide");await asRestore(st)};
+  $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}};
+}
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -870,7 +948,7 @@ $("#cfok").onclick=()=>{const f=cfFn;closeCf();if(f)f()};
 $("#cfno").onclick=closeCf;
 $("#cf").onclick=e=>{if(e.target===$("#cf"))closeCf()};
 const closeSt=()=>$("#st").classList.add("hide");
-$("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#st").classList.remove("hide")};
+$("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#asOn").checked=AS.on;$("#st").classList.remove("hide")};
 $("#stx").onclick=closeSt;
 $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
@@ -1214,3 +1292,4 @@ $("#sigPlace").onclick=openPl;
 let plRz;window.addEventListener("resize",()=>{if(!$("#pl").classList.contains("hide")){clearTimeout(plRz);plRz=setTimeout(plPage,250)}});
 sigLoad();renderSigs();
 applyS();
+asCheck();
