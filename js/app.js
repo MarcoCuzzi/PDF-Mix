@@ -877,7 +877,7 @@ function asState(){
 async function asWrite(){
   if(!AS.on)return;if(asBusy){asAgain=true;return}asBusy=true;
   try{
-    if(!pages.length){await IDB.clear("files");await IDB.put("kv","state",null);AS.saved=0}
+    if(!pages.length){await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){};AS.saved=0}
     else{
       for(let i=AS.saved;i<sources.length;i++){const S=sources[i];await IDB.put("files",i,{name:S.name,buf:S.buf,img:!!S.img})}
       AS.saved=sources.length;await IDB.put("kv","state",asState());
@@ -885,12 +885,14 @@ async function asWrite(){
   }catch(e){if(!asWarned){asWarned=true;toast("⚠ Non riesco a salvare il lavoro su questo dispositivo (spazio pieno?)")}}
   finally{asBusy=false;if(asAgain){asAgain=false;asSave()}}
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){clearTimeout(asT);asWrite()}});
-window.addEventListener("pagehide",()=>{if(AS.on){clearTimeout(asT);asWrite()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){asQuick();clearTimeout(asT);asWrite()}});
+/* alla chiusura l'IndexedDB può non fare in tempo: lo stato (piccolo) va anche in localStorage, in modo sincrono */
+function asQuick(){if(!AS.on)return;try{if(!pages.length){localStorage.removeItem("pdfmix_state");return}const st=asState();if(st.WM)delete st.WM.img;st.quick=1;localStorage.setItem("pdfmix_state",JSON.stringify(st))}catch(e){}}
+window.addEventListener("pagehide",()=>{if(AS.on){asQuick();clearTimeout(asT);asWrite()}});
 async function asSetOn(on,quiet){
   AS.on=on;try{localStorage.setItem("pdfmix_anon",on?"0":"1")}catch(e){}asUi();
   if(on){AS.saved=0;asSave();if(!quiet)toast("💾 Il lavoro viene ricordato su questo dispositivo")}
-  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
+  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
 }
 function asUi(){
   const a=$("#anon");a.classList.toggle("on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
@@ -928,13 +930,15 @@ async function asRestore(st){
 async function asCheck(){
   if(!AS.on||!window.indexedDB)return;
   let st=null;try{st=await IDB.get("kv","state")}catch(e){return}
+  /* se lo stato rapido (localStorage) è più recente, vale quello; i file restano quelli in IndexedDB */
+  try{const q=JSON.parse(localStorage.getItem("pdfmix_state")||"null");if(q&&q.pages&&q.pages.length&&(!st||q.t>st.t)){if(st&&st.WM&&st.WM.img&&q.WM)q.WM.img=st.WM.img;st=q}}catch(e){}
   if(!st||!st.pages||!st.pages.length)return;
-  if(Date.now()-st.t>AS_DAYS*864e5){try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}toast(`Il lavoro salvato più di ${AS_DAYS} giorni fa è stato cancellato`);return}
+  if(Date.now()-st.t>AS_DAYS*864e5){try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}toast(`Il lavoro salvato più di ${AS_DAYS} giorni fa è stato cancellato`);return}
   const d=new Date(st.t),files=st.names.length;
   $("#asrmsg").textContent=`Hai un lavoro salvato su questo dispositivo: ${st.pages.length} pagin${st.pages.length===1?"a":"e"} da ${files} file, del ${d.toLocaleDateString("it-IT")} alle ${d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}.`;
   $("#asr").classList.remove("hide");
   $("#asrYes").onclick=async()=>{$("#asr").classList.add("hide");await asRestore(st)};
-  $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}};
+  $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}};
 }
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
