@@ -850,6 +850,8 @@ function askPassword(msg){
 function pwDone(v){$("#pw").classList.add("hide");const r=pwRes;pwRes=null;$("#pwIn").value="";if(r)r(v)}
 $("#pwf").onsubmit=e=>{e.preventDefault();pwDone($("#pwIn").value)};
 $("#pwno").onclick=()=>pwDone(null);
+/* ---- avviso prima di chiudere o ricaricare la pagina con del lavoro aperto ---- */
+window.addEventListener("beforeunload",e=>{if(pages.length){e.preventDefault();e.returnValue=""}});
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
