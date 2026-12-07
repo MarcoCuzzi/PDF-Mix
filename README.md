@@ -45,6 +45,7 @@ git clone https://github.com/MarcoCuzzi/pdf-mix.git
 index.html          pagina e struttura dell'interfaccia
 css/style.css       stile (temi chiaro/scuro, font)
 js/app.js           codice dell'app
+js/early.js         tema e modalità anonima applicati prima che la pagina si disegni
 js/agent.js         strumenti per agenti IA (WebMCP e window.pdfmix)
 llms.txt            istruzioni per gli agenti IA
 lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)

@@ -895,7 +895,7 @@ async function asSetOn(on,quiet){
   else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
 }
 function asUi(){
-  const a=$("#anon");a.classList.toggle("on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
+  const a=$("#anon");a.classList.toggle("on",!AS.on);document.documentElement.classList.toggle("anon-on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
   const t=$("#asTag");t.textContent=AS.on?"💾 salvato qui":"🕶 anonima";t.classList.toggle("anon-on",!AS.on);
   t.title=AS.on?"Il lavoro è salvato su questo dispositivo per 7 giorni. Tocca per passare alla modalità anonima.":"Modalità anonima: niente viene salvato. Tocca per tornare a ricordare il lavoro.";
   const c=$("#asOn");if(c)c.checked=AS.on;
@@ -965,7 +965,7 @@ $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsur
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
 window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
-(()=>{const n=8,cx=32,cy=30,ro=24,ri=18;let d="";for(let i=0;i<n;i++){const a=i*2*Math.PI/n,pt=(da,r)=>(cx+r*Math.cos(a+da)).toFixed(1)+","+(cy+r*Math.sin(a+da)).toFixed(1);d+=(i?"L":"M")+pt(-.3,ri)+"L"+pt(-.17,ro)+"L"+pt(.17,ro)+"L"+pt(.3,ri)}$("#gp").setAttribute("d",d+"Z")})();
+/* la forma dell'ingranaggio è già scritta in index.html, così appare subito */
 
 /* ---- filigrana ---- */
 const WM={on:false,kind:"text",text:"BOZZA",style:"sans",color:"#555555",mode:"center",size:70,trans:75,angle:-35,pos:4,scope:"all",range:"",cv:null,fname:""};
