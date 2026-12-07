@@ -9,11 +9,11 @@ La pagina offre strumenti pensati per gli agenti, in due modi equivalenti:
 - **WebMCP**: gli strumenti sono registrati con `navigator.modelContext` nei browser che lo supportano.
 - **JavaScript**: `window.pdfmix.tools` elenca gli strumenti con descrizione e parametri, `await window.pdfmix.call(nome, argomenti)` li esegue.
 
-Strumenti: `get_state`, `select_pages`, `open_file_picker`, `move_page`, `reorder_pages`, `rotate_pages`, `delete_pages`, `duplicate_page`, `insert_blank_page`, `set_watermark`, `set_output_name`, `undo`, `redo`, `merge_and_preview`.
+Strumenti: `get_state`, `select_pages`, `open_file_picker`, `move_page`, `reorder_pages`, `rotate_pages`, `delete_pages`, `duplicate_page`, `insert_blank_page`, `set_watermark`, `set_output_name`, `undo`, `redo`, `extract_pages`, `merge_and_preview`.
 
 Regole:
 
 - Chiama prima `get_state`. Le posizioni delle pagine partono da 1.
 - I file li sceglie l'utente: gli strumenti non ricevono né restituiscono il contenuto dei PDF, solo la struttura (nomi dei file, numeri di pagina, rotazioni).
 - Se l'utente ha attivato la "modalità insicuro", ogni azione aspetta la sua conferma.
-- `merge_and_preview` crea il PDF e apre l'anteprima: lo scaricamento lo fa sempre l'utente premendo «Conferma e scarica».
+- `merge_and_preview` (tutte le pagine) ed `extract_pages` (solo alcune) creano il PDF e aprono l'anteprima: lo scaricamento lo fa sempre l'utente premendo «Conferma e scarica».

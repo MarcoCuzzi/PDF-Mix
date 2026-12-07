@@ -109,6 +109,21 @@ const T=[
 {name:"redo",description:"Redo the last undone change.",inputSchema:{type:"object",properties:{}},
  execute:async()=>{if(!fut.length)return fail("non c'è niente da ripristinare");redo();return ok("Modifica ripristinata.")}},
 
+{name:"extract_pages",
+ description:"Build a new PDF with only some pages (in their current order) and open its preview; the workspace is not changed. Give 'positions', or 'range' as text like '1-3, 7, pari', or nothing to use the pages the user selected. The user downloads it by pressing «Conferma e scarica».",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},range:{type:"string"}}},
+ execute:async(a={})=>{try{needPages();
+  let ix;
+  if(Array.isArray(a.positions)&&a.positions.length)ix=[...new Set(a.positions.map(v=>pos(v)))].sort((x,y)=>x-y);
+  else if(typeof a.range==="string"&&a.range.trim())ix=[...rangeSet(a.range,pages.length)].sort((x,y)=>x-y);
+  else ix=selIdx();
+  if(!ix.length)return fail("nessuna pagina indicata: passa positions o range, oppure fai selezionare le pagine all'utente");
+  const lst=ix.map(i=>i+1).join(", ");
+  if(unsure()){guard(`🤖 Richiesta di un assistente IA — Estrai le pagine ${lst} in un nuovo PDF`,()=>doMerge({idx:ix}));return ok("Richiesta inviata, in attesa della conferma dell'utente (modalità insicuro).")}
+  await doMerge({idx:ix});
+  const open=!$("#pv").classList.contains("hide");
+  return open?ok(`Anteprima delle pagine ${lst} aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("estrazione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}},
+
 {name:"merge_and_preview",
  description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},

@@ -170,6 +170,7 @@ function selRange(str){const st=rangeSet(String(str),pages.length);SEL.clear();s
 function bulk(a){
   const ix=selIdx();if(!ix.length)return;
   const n=ix.length,l=ix.map(i=>i+1).join(", "),w=n===1?`la pagina ${l}`:`${n} pagine (${l.length>40?l.slice(0,40)+"…":l})`;
+  if(a==="ext")return guard(`Estrai ${w} in un nuovo PDF e apri l’anteprima (le pagine restano anche qui)`,()=>doMerge({idx:ix}));
   const T={cw:`Ruota ${w} di 90° a destra`,ccw:`Ruota ${w} di 90° a sinistra`,dup:`Duplica ${w}`,first:`Sposta ${w} all’inizio`,last:`Sposta ${w} in fondo`,del:`Elimina ${w}`};
   guard(T[a],()=>doBulk(a));
 }
@@ -275,8 +276,8 @@ let pvTok=0,pvDoc=null;
 function saveBytes(bytes,name){const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function closePv(){pvTok++;if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}$("#pv").classList.add("hide");$("#pbody").innerHTML=""}
 window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#pv").classList.contains("hide"))closePv()});
-async function showPreview(bytes,name,count,raster){
-  const tok=++pvTok,pv=$("#pv"),body=$("#pbody");
+async function showPreview(bytes,name,count,raster,title){
+  const tok=++pvTok,pv=$("#pv"),body=$("#pbody");$("#ptitle").textContent=title||"Anteprima del PDF finale";
   body.innerHTML="";pv.classList.remove("hide");
   $("#pinfo").textContent=`${count} pagin${count===1?"a":"e"} · ${Math.round(bytes.length/1024)} KB`+(raster?` · ${raster} convertite in immagine`:"");
   $("#pback").onclick=closePv;
@@ -295,14 +296,18 @@ async function showPreview(bytes,name,count,raster){
     }
   }catch(e){if(tok===pvTok)body.textContent="Anteprima non disponibile, ma il PDF è pronto: puoi scaricarlo."}
 }
-async function doMerge(){
+/* testo breve per un elenco di posizioni (0-based): [0,1,2,6] → "1-3_7" */
+function rangeTag(ix){const r=[];for(let k=0;k<ix.length;){let j=k;while(j+1<ix.length&&ix[j+1]===ix[j]+1)j++;r.push(j>k?`${ix[k]+1}-${ix[j]+1}`:`${ix[k]+1}`);k=j+1}const t=r.join("_");return t.length>40?t.slice(0,40)+"…":t}
+async function doMerge(opt={}){
   const btn=$("#merge");if(!pages.length)return;
+  const only=Array.isArray(opt.idx)?new Set(opt.idx):null;if(only&&!only.size)return;
   btn.disabled=true;btn.textContent="⏳ Un attimo…";
   try{
     const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create(),cache={};let raster=0;
     W=null;SIG.emb={};
     if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
     for(const [pi,p] of pages.entries()){
+      if(only&&!only.has(pi))continue;
       if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);continue}
       const S=sources[p.src];
       if(S.enc||!S.lib){
@@ -322,10 +327,11 @@ async function doMerge(){
     }
     const bytes=await out.save();
     if(!bytes||bytes.length<200||!out.getPageCount())throw new Error("il file risultante è vuoto");
-    let name=($("#fname").value.trim()||"unito").replace(/[\\/:*?"<>|]/g,"_");
-    if(!/\.pdf$/i.test(name))name+=".pdf";
-    showPreview(bytes,name,out.getPageCount(),raster);
-  }catch(e){toast("Unione non riuscita: "+(e&&e.message||e))}
+    let name=($("#fname").value.trim()||"unito").replace(/[\\/:*?"<>|]/g,"_").replace(/\.pdf$/i,"");
+    if(only)name+="_pagine-"+rangeTag([...only].sort((a,b)=>a-b));
+    name+=".pdf";
+    showPreview(bytes,name,out.getPageCount(),raster,only?"Anteprima delle pagine estratte":"");
+  }catch(e){toast((only?"Estrazione":"Unione")+" non riuscita: "+(e&&e.message||e))}
   finally{btn.disabled=false;btn.textContent="⬇ Unisci e scarica"}
 }
 $("#merge").onclick=()=>{const nm=($("#fname").value.trim()||"unito").replace(/\.pdf$/i,"");guard(`Unisci ${pages.length} pagine in «${nm}.pdf» e apri l’anteprima${WM.on?` (con filigrana su ${wmSet().size} pagine)`:""}${sigN()?` · con ${sigN()} ${sigN()===1?"firma":"firme"}`:""}`,doMerge)};
