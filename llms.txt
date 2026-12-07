@@ -9,11 +9,12 @@ La pagina offre strumenti pensati per gli agenti, in due modi equivalenti:
 - **WebMCP**: gli strumenti sono registrati con `navigator.modelContext` nei browser che lo supportano.
 - **JavaScript**: `window.pdfmix.tools` elenca gli strumenti con descrizione e parametri, `await window.pdfmix.call(nome, argomenti)` li esegue.
 
-Strumenti: `get_state`, `select_pages`, `open_file_picker`, `move_page`, `reorder_pages`, `rotate_pages`, `delete_pages`, `duplicate_page`, `insert_blank_page`, `set_watermark`, `set_page_numbers`, `set_header_footer`, `get_metadata`, `set_output_metadata`, `set_output_name`, `undo`, `redo`, `extract_pages`, `split_pdf`, `export_images`, `set_compression`, `merge_and_preview`.
+Strumenti: `get_state`, `select_pages`, `open_file_picker`, `move_page`, `reorder_pages`, `rotate_pages`, `delete_pages`, `duplicate_page`, `insert_blank_page`, `set_watermark`, `set_page_numbers`, `set_header_footer`, `get_metadata`, `set_output_metadata`, `add_text`, `list_form_fields`, `fill_form_fields`, `set_output_name`, `undo`, `redo`, `extract_pages`, `split_pdf`, `export_images`, `set_compression`, `merge_and_preview`.
 
 Regole:
 
 - Chiama prima `get_state`. Le posizioni delle pagine partono da 1.
+- Per i moduli chiedi i valori all'utente: non inventare dati personali.
 - L'oscuramento di dati sensibili (rettangoli neri) lo fa solo l'utente, a mano, con «▮ Oscura».
 - I file li sceglie l'utente: gli strumenti non ricevono né restituiscono il contenuto dei PDF, solo la struttura (nomi dei file, numeri di pagina, rotazioni).
 - Se l'utente ha attivato la "modalità insicuro", ogni azione aspetta la sua conferma.

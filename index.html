@@ -35,6 +35,8 @@
 <button class="btn" id="blank">▭ Pagina bianca</button>
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga">▦ Raggruppa</button>
 <button class="btn" id="splitbtn" title="Dividi le pagine in più PDF">✂ Dividi</button>
+<button class="btn" id="tbbtn" title="Scrivi testo, spunte o la data sulle pagine">T Testo</button>
+<button class="btn hide" id="fmbtn" title="Compila i campi del modulo PDF">📋 Modulo</button>
 <button class="btn" id="rdbtn" title="Copri con rettangoli neri i dati da non mostrare">▮ Oscura</button>
 <button class="btn" id="selbtn" aria-pressed="false" title="Scegli più pagine per agire su tutte insieme">☑ Seleziona</button>
 <button class="btn" id="clear">🗑 Svuota</button>
@@ -129,6 +131,21 @@
 <div class="wmr" id="exd"><span>Risoluzione</span><button class="chip" data-d="72">Schermo · 72 dpi</button><button class="chip" data-d="150">Normale · 150 dpi</button><button class="chip" data-d="300">Stampa · 300 dpi</button></div>
 <p class="hint" id="exinfo" aria-live="polite"></p>
 <div class="pf"><button class="btn" id="exno">Annulla</button><button class="btn cool big" id="exok">⬇ Scarica</button></div>
+</div></div>
+<div id="tb" class="ov hide" style="z-index:24" role="dialog" aria-modal="true" aria-labelledby="tbt"><div class="box sk" style="width:min(640px,100%)">
+<div class="ph"><b id="tbt" style="font-size:18px">T Testo sulle pagine</b><button class="btn" id="tbx">✓ Fatto</button></div>
+<div class="wmr" style="justify-content:center"><button class="btn" id="tbPrev" aria-label="Pagina precedente">◀</button><b id="tbNum"></b><button class="btn" id="tbNext" aria-label="Pagina successiva">▶</button></div>
+<div class="wmr"><input type="text" id="tbIn" class="tx" maxlength="200" placeholder="Scrivi il testo, poi «Aggiungi»" spellcheck="false" aria-label="Testo"><button class="btn cool" id="tbAdd">＋ Aggiungi</button></div>
+<div class="wmr" id="tbQ"><span>Veloci</span><button class="chip" data-q="✓" aria-label="Spunta">✓</button><button class="chip" data-q="✗" aria-label="Croce">✗</button><button class="chip" data-q="today">📅 Oggi</button><span>Dimensione</span><input type="range" id="tbSize" min="6" max="40"><b id="tbSizeV"></b></div>
+<div class="wmr" id="tbCol"><span>Colore</span><button class="chip" data-c="#111111">Nero</button><button class="chip" data-c="#1a3fa8">Blu</button><button class="chip" data-c="#c0392b">Rosso</button></div>
+<div id="tbwrap"><canvas id="tbcv"></canvas><div id="tbov"></div></div>
+<small style="color:var(--soft);font-size:11px;display:block;text-align:center">Aggiungi un testo e trascinalo dove serve. Toccalo per cambiarlo dal campo in alto; ✕ lo toglie.</small>
+</div></div>
+<div id="fm" class="ov hide" style="z-index:22" role="dialog" aria-modal="true" aria-labelledby="fmt"><div class="box sk">
+<div class="ph"><b id="fmt" style="font-size:20px">📋 Compila il modulo</b><button class="btn" id="fmx">✓ Fatto</button></div>
+<div id="fmlist"></div>
+<div class="wmr" id="fmMode" style="border-top:2px dashed var(--soft);padding-top:10px"><span>Nel PDF finale</span><button class="chip" data-m="flat">Fissa i campi</button><button class="chip" data-m="edit">Lasciali compilabili</button></div>
+<small style="color:var(--soft);font-size:11px;display:block">«Fissa i campi»: i valori diventano parte della pagina e non si possono più cambiare. «Compilabili»: chi riceve il PDF può ancora modificarli.</small>
 </div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">

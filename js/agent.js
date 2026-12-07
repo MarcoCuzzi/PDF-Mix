@@ -20,7 +20,7 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),redacted:(RD.get(p.id)||[]).length>0})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),texts:TB.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(RD.get(p.id)||[]).length>0})),
     files:sources.map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
@@ -124,6 +124,34 @@ const T=[
  description:"Set the hidden information of the final PDF. clean:true writes no date and no program name; title and author are written only if given (empty string removes them).",
  inputSchema:{type:"object",properties:{clean:{type:"boolean"},title:{type:"string",maxLength:120},author:{type:"string",maxLength:80}}},
  execute:async(a={})=>run("Imposta le informazioni nascoste del PDF finale",()=>{if(typeof a.clean==="boolean"){MD.clean=a.clean;try{localStorage.setItem("pdfmix_md",JSON.stringify({clean:MD.clean}))}catch(e){}}if(typeof a.title==="string")MD.title=a.title;if(typeof a.author==="string")MD.author=a.author;syncMd()},"Impostazioni aggiornate.",()=>({clean:MD.clean,title:MD.title,author:MD.author}))},
+
+{name:"add_text",
+ description:"Write a short text on a page of the final PDF (like filling a printed form by hand). x and y are the top-left corner as fractions of the page as seen (0,0 = top left; 0.5 = middle). Special texts: '✓' and '✗' draw a check or a cross, 'today' writes today's date. The user can move it later with «T Testo».",
+ inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1},text:{type:"string",minLength:1,maxLength:200},x:{type:"number",minimum:0,maximum:1},y:{type:"number",minimum:0,maximum:1},size:{type:"integer",minimum:6,maximum:40},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["position","text","x","y"]},
+ execute:async(a)=>{try{needPages();const i=pos(a.position),t=a.text==="today"?new Date().toLocaleDateString("it-IT"):a.text;
+  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{TB.push({id:++tbUid,pid:pages[i].id,x:a.x,y:a.y,t,size:a.size||12,color:a.color||"#111111"});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
+
+{name:"list_form_fields",
+ description:"List the fillable form fields in the loaded PDFs: file, field name, type (text, checkbox, choice, radio), current value, options, read-only. Use it before fill_form_fields. Ask the user for the values: do not invent personal data.",
+ inputSchema:{type:"object",properties:{}},
+ execute:async()=>{const r=sources.map((S,si)=>({file:S.name,fields:fieldsOf(si)})).filter(x=>x.fields.length);return r.length?ok(`Campi dei moduli (nel PDF finale: ${FM.mode==="flat"?"fissati":"compilabili"}):`,r):ok("Nessun modulo compilabile nei file aggiunti.")}},
+
+{name:"fill_form_fields",
+ description:"Fill form fields with values the user gave you. values: an object {field name: value}; text → string, checkbox → true/false, choice/radio → one of the options. 'file' picks the file when names repeat (default: every file that has that field). flatten: true makes values part of the page, false keeps the fields editable.",
+ inputSchema:{type:"object",properties:{values:{type:"object"},file:{type:"string"},flatten:{type:"boolean"}},required:["values"]},
+ execute:async(a)=>{
+  const done=[],miss=[];
+  const targets=sources.map((S,si)=>({S,si,fs:fieldsOf(si)})).filter(x=>x.fs.length&&(!a.file||x.S.name===a.file));
+  if(!targets.length)return fail(a.file?`nessun modulo nel file «${a.file}»`:"nessun modulo compilabile nei file aggiunti");
+  return run(`Compila ${Object.keys(a.values||{}).length} campi del modulo`,()=>{
+   for(const[name,v]of Object.entries(a.values||{})){let hit=false;
+    for(const t of targets){const f=t.fs.find(x=>x.name===name);if(!f||f.readOnly)continue;
+     if((f.type==="choice"||f.type==="radio")&&v!==""&&!f.options.includes(String(v)))continue;
+     setField(t.si,name,f.type==="checkbox"?!!v:String(v));hit=true}
+    (hit?done:miss).push(name)}
+   if(typeof a.flatten==="boolean")FM.mode=a.flatten?"flat":"edit";
+   if(!$("#fm").classList.contains("hide"))fmRender()},
+   "Campi compilati.",()=>({compilati:done,non_trovati_o_non_validi:miss,nel_pdf_finale:FM.mode==="flat"?"fissati":"compilabili"}))}},
 
 {name:"set_output_name",
  description:"Set the file name of the final PDF.",

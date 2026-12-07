@@ -1,7 +1,7 @@
 /* PDF·MIX — codice dell'app. Le librerie sono in lib/, lo stile in css/style.css */
 const $=s=>document.querySelector(s);
 const BW=150,BH=190;
-const SEL=new Set(),RD=new Map();let selMode=false,selAnchor=null;
+const SEL=new Set(),RD=new Map(),FV=new Map();let TB=[],tbUid=0;let selMode=false,selAnchor=null;
 let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
@@ -44,7 +44,7 @@ async function addFiles(files){
     try{
       const buf=img?await imgToPdf(f):await f.arrayBuffer();
       const si=sources.push({name:f.name,buf,doc:null,lib:null,enc:false,img})-1;
-      try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted}catch(e){}
+      try{const L=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});sources[si].lib=L;sources[si].enc=!!L.isEncrypted;try{sources[si].nf=L.isEncrypted?0:L.getForm().getFields().length}catch(e){sources[si].nf=0};fmSyncBtn()}catch(e){}
       let doc=null,n;
       try{doc=await pdfOpen(new Uint8Array(buf.slice(0)));n=doc.numPages;sources[si].doc=doc}
       catch(e){n=(await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})).getPageCount()}
@@ -107,7 +107,7 @@ function thumbHTML(p){
   const st=`width:${w*s/BW*100}%;height:${h*s/BH*100}%;left:${(BW-w*s)/2/BW*100}%;top:${(BH-h*s)/2/BH*100}%;transform:rotate(${p.rot}deg)`;
   return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
 }
-function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
+function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
   const has=pages.length>0;
   $("#drop").classList.toggle("hide",has);$("#work").classList.toggle("hide",!(has||hist.length||fut.length));
@@ -220,7 +220,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pv,#cf,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -373,11 +373,11 @@ async function buildPdf(only){
   if(MD.title.trim())out.setTitle(MD.title.trim());if(MD.author.trim())out.setAuthor(MD.author.trim());
   W=null;SIG.emb={};
   if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
-  const tot=only?only.size:pages.length;let k=-1;TXF=null;
+  const tot=only?only.size:pages.length;let k=-1;TXF=null;TBF=null;const FL=new Map(),fieldTops=new Set();
   for(const [pi,p] of pages.entries()){
     if(only&&!only.has(pi))continue;
     k++;
-    if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
+    if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await tbApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
     const rr=RD.get(p.id);
     if(rr&&rr.length){
       /* pagina oscurata: diventa un'immagine con i rettangoli neri «bruciati» dentro */
@@ -389,7 +389,7 @@ async function buildPdf(only){
       cx.fillStyle="#000";for(const r of rr)cx.fillRect(Math.floor(r.x*c.width)-1,Math.floor(r.y*c.height)-1,Math.ceil(r.w*c.width)+2,Math.ceil(r.h*c.height)+2);
       const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.9)),im=await out.embedJpg(await jb.arrayBuffer());
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
-      await wmApply(np,pi,0);await sigApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
+      await wmApply(np,pi,0);await sigApply(out,np,p,0);await tbApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
     }
     const S=sources[p.src];
     if(S.enc||!S.lib){
@@ -401,13 +401,14 @@ async function buildPdf(only){
       const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));
       const im=await out.embedJpg(await jb.arrayBuffer());
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
-      np.setRotation(degrees(p.rot));await wmApply(np,pi,p.rot);await sigApply(out,np,p,p.rot);await txApply(out,np,k,tot,p.rot);raster++;continue;
+      np.setRotation(degrees(p.rot));await wmApply(np,pi,p.rot);await sigApply(out,np,p,p.rot);await tbApply(out,np,p,p.rot);await txApply(out,np,k,tot,p.rot);raster++;continue;
     }
-    const[cp]=await out.copyPages(S.lib,[p.n-1]);
+    const[cp]=await out.copyPages(await libOf(p.src,FL),[p.n-1]);if(FM.mode==="edit"&&S.nf)widgetTops(out,cp,fieldTops);
     const ex=cp.getRotation().angle;cp.setRotation(degrees((ex+p.rot)%360));
-    out.addPage(cp);await wmApply(cp,pi,ex+p.rot);await sigApply(out,cp,p,ex+p.rot);await txApply(out,cp,k,tot,ex+p.rot);
+    out.addPage(cp);await wmApply(cp,pi,ex+p.rot);await sigApply(out,cp,p,ex+p.rot);await tbApply(out,cp,p,ex+p.rot);await txApply(out,cp,k,tot,ex+p.rot);
   }
-  const bytes=await out.save();
+  if(fieldTops.size){try{const af=out.catalog.getOrCreateAcroForm();for(const r of fieldTops)af.addField(r);af.dict.set(PDFLib.PDFName.of("NeedAppearances"),PDFLib.PDFBool.True)}catch(e){}}
+  const bytes=await out.save({updateFieldAppearances:false});
   if(!bytes||bytes.length<200||!out.getPageCount())throw new Error("il file risultante è vuoto");
   return{bytes,count:out.getPageCount(),raster};
 }
@@ -682,6 +683,153 @@ async function exRun(){
   finally{if(doc)doc.destroy().catch(()=>{});btn.disabled=false;syncEx()}
 }
 $("#exok").onclick=()=>{const n=exIdx().length;if(!n)return;guard(`Scarica ${n} pagin${n===1?"a":"e"} come immagin${n===1?"e":"i"} ${EX.fmt.toUpperCase()} a ${EX.dpi} dpi`,exRun)};
+/* ---- testo libero sulle pagine: TB = [{id,pid,x,y,t,size,color}] (x,y = angolo in alto a sinistra, in frazioni della pagina come si vede) ---- */
+let TBF=null,tbCur=0,tbTok=0,tbTask=null,tbSel=null,tbDrag=null,tbVW=595,tbDef={size:12,color:"#111111"};
+const tbSym=t=>/^[✓✔✗✘]$/.test(t.trim());
+async function tbApply(out,page,p,R){
+  const its=TB.filter(t=>t.pid===p.id&&t.t.trim());if(!its.length)return;
+  if(!TBF||TBF.doc!==out){const h=await out.embedFont(PDFLib.StandardFonts.Helvetica);TBF={doc:out,h,z:await out.embedFont(PDFLib.StandardFonts.ZapfDingbats),cs:new Set(h.getCharacterSet())}}
+  R=((Math.round(R)%360)+360)%360;
+  const cb=page.getCropBox(),Wd=cb.width,Hd=cb.height,vw=R%180?Hd:Wd,vh=R%180?Wd:Hd;
+  for(const it of its){
+    const sym=tbSym(it.t),f=sym?TBF.z:TBF.h,t=sym?it.t.trim():[...it.t].map(ch=>TBF.cs.has(ch.codePointAt(0))?ch:"?").join("");
+    const hx=it.color.replace("#",""),col=PDFLib.rgb(parseInt(hx.slice(0,2),16)/255,parseInt(hx.slice(2,4),16)/255,parseInt(hx.slice(4,6),16)/255);
+    const vx=it.x*vw,vy=vh-it.y*vh-it.size*.8;let x,y;
+    if(R===0){x=vx;y=vy}else if(R===90){x=Wd-vy;y=vx}else if(R===180){x=Wd-vx;y=Hd-vy}else{x=vy;y=Hd-vx}
+    page.drawText(t,{x:x+cb.x,y:y+cb.y,size:it.size,font:f,color:col,rotate:PDFLib.degrees(R)});
+  }
+}
+function openTb(at){
+  if(!pages.length)return;const ix=selIdx();tbCur=at!==undefined?at:ix.length?ix[0]:0;tbSel=null;
+  $("#tb").classList.remove("hide");tbSync();tbPage();
+}
+function closeTb(){tbTok++;tbSel=null;$("#tb").classList.add("hide");render()}
+function tbSync(){
+  const it=TB.find(t=>t.id===tbSel),cur=it||tbDef;
+  $("#tbSize").value=cur.size;$("#tbSizeV").textContent=cur.size+" pt";
+  document.querySelectorAll("#tbCol [data-c]").forEach(b=>b.classList.toggle("on",b.dataset.c===cur.color));
+  $("#tbAdd").textContent=it?"＋ Aggiungi un altro":"＋ Aggiungi";
+}
+function tbBoxes(){
+  const p=pages[tbCur],ov=$("#tbov"),k=(ov.clientWidth||1)/tbVW;if(!p)return;
+  ov.innerHTML=TB.filter(t=>t.pid===p.id).map(t=>`<div class="ti${t.id===tbSel?" on":""}" data-id="${t.id}" style="left:${t.x*100}%;top:${t.y*100}%;font-size:${t.size*k}px;color:${t.color}">${esc(t.t||" ")}<button data-del="${t.id}" aria-label="Togli questo testo">✕</button></div>`).join("");
+}
+async function tbPage(){
+  const tok=++tbTok,p=pages[tbCur];if(!p)return;
+  if(tbTask){try{tbTask.cancel()}catch(e){}tbTask=null}
+  $("#tbNum").textContent=`Pagina ${tbCur+1} di ${pages.length}`;
+  const cv=$("#tbcv"),dpr=Math.min(2,devicePixelRatio||1),cw=$("#tbwrap").clientWidth||360;
+  let pg=null,vw=595,vh=842;
+  try{
+    if(!p.blank&&sources[p.src].doc){pg=await sources[p.src].doc.getPage(p.n);const v=pg.getViewport({scale:1,rotation:(pg.rotate+p.rot)%360});vw=v.width;vh=v.height}
+    else if(p.blank){const z=blankSize(tbCur);vw=p.rot%180?z[1]:z[0];vh=p.rot%180?z[0]:z[1]}
+  }catch(e){pg=null}
+  if(tok!==tbTok)return;
+  tbVW=vw;const sc=cw*dpr/vw;cv.width=Math.round(vw*sc);cv.height=Math.round(vh*sc);
+  const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);tbBoxes();
+  if(pg){try{tbTask=pg.render({canvasContext:x,viewport:pg.getViewport({scale:sc,rotation:(pg.rotate+p.rot)%360})});await tbTask.promise}catch(e){}}
+}
+function tbNew(t){
+  const p=pages[tbCur];if(!p)return;
+  const n=TB.filter(q=>q.pid===p.id).length,it={id:++tbUid,pid:p.id,x:.1,y:Math.min(.85,.12+n*.06),t,size:tbDef.size,color:tbDef.color};
+  TB.push(it);tbSel=it.id;tbSync();tbBoxes();
+}
+$("#tbAdd").onclick=()=>{const v=$("#tbIn").value;tbSel=null;tbNew(v.trim()?v:"Testo");$("#tbIn").value=TB.find(t=>t.id===tbSel).t;$("#tbIn").focus();$("#tbIn").select()};
+$("#tbQ").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const q=b.dataset.q;tbSel=null;tbNew(q==="today"?new Date().toLocaleDateString("it-IT"):q);$("#tbIn").value=TB.find(t=>t.id===tbSel).t});
+$("#tbIn").addEventListener("input",e=>{const it=TB.find(t=>t.id===tbSel);if(it){it.t=e.target.value;tbBoxes()}});
+$("#tbIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(!TB.find(t=>t.id===tbSel))$("#tbAdd").click();else e.target.blur()}});
+$("#tbSize").addEventListener("input",e=>{const v=+e.target.value,it=TB.find(t=>t.id===tbSel);tbDef.size=v;if(it)it.size=v;tbSync();tbBoxes()});
+$("#tbCol").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const it=TB.find(t=>t.id===tbSel);tbDef.color=b.dataset.c;if(it)it.color=b.dataset.c;tbSync();tbBoxes()});
+$("#tbov").addEventListener("pointerdown",e=>{
+  const del=e.target.closest("[data-del]");
+  if(del){e.preventDefault();TB=TB.filter(t=>t.id!==+del.dataset.del);tbSel=null;$("#tbIn").value="";tbSync();tbBoxes();return}
+  const el=e.target.closest(".ti");
+  if(!el){tbSel=null;$("#tbIn").value="";tbSync();tbBoxes();return}
+  e.preventDefault();const it=TB.find(t=>t.id===+el.dataset.id);if(!it)return;
+  tbSel=it.id;$("#tbIn").value=it.t;tbSync();
+  const r=$("#tbov").getBoundingClientRect();tbDrag={it,dx:(e.clientX-r.left)/r.width-it.x,dy:(e.clientY-r.top)/r.height-it.y};
+  $("#tbov").setPointerCapture(e.pointerId);tbBoxes();
+});
+$("#tbov").addEventListener("pointermove",e=>{
+  if(!tbDrag)return;const r=$("#tbov").getBoundingClientRect(),{it}=tbDrag;
+  it.x=Math.min(.98,Math.max(0,(e.clientX-r.left)/r.width-tbDrag.dx));it.y=Math.min(.98,Math.max(0,(e.clientY-r.top)/r.height-tbDrag.dy));
+  const el=$("#tbov").querySelector(`.ti[data-id="${it.id}"]`);if(el){el.style.left=it.x*100+"%";el.style.top=it.y*100+"%"}
+});
+["pointerup","pointercancel"].forEach(t=>$("#tbov").addEventListener(t,()=>{tbDrag=null}));
+$("#tbPrev").onclick=()=>{if(tbCur>0){tbCur--;tbSel=null;tbSync();tbPage()}};
+$("#tbNext").onclick=()=>{if(tbCur<pages.length-1){tbCur++;tbSel=null;tbSync();tbPage()}};
+$("#tbbtn").onclick=()=>openTb();$("#tbx").onclick=closeTb;
+/* ---- moduli PDF: valori in FV (indice del file → Map nome→valore) ---- */
+const FM={mode:"flat"};
+function fmSyncBtn(){const b=$("#fmbtn");if(b)b.classList.toggle("hide",!sources.some(S=>S.nf>0))}
+function fieldsOf(si){
+  const S=sources[si],L=PDFLib,out=[];if(!S||!S.lib||!S.nf)return out;
+  let form;try{form=S.lib.getForm()}catch(e){return out}
+  const val=FV.get(si)||new Map();
+  for(const f of form.getFields()){
+    const name=f.getName(),ro=f.isReadOnly&&f.isReadOnly();let type=null,value,options;
+    try{
+      if(f instanceof L.PDFTextField){type="text";value=f.getText()||""}
+      else if(f instanceof L.PDFCheckBox){type="checkbox";value=f.isChecked()}
+      else if(f instanceof L.PDFDropdown||f instanceof L.PDFOptionList){type="choice";options=f.getOptions();value=(f.getSelected()||[])[0]||""}
+      else if(f instanceof L.PDFRadioGroup){type="radio";options=f.getOptions();value=f.getSelected()||""}
+    }catch(e){type=null}
+    if(!type)continue;
+    if(val.has(name))value=val.get(name);
+    out.push({name,type,value,options,readOnly:!!ro});
+  }
+  return out;
+}
+function setField(si,name,v){let m=FV.get(si);if(!m){m=new Map();FV.set(si,m)}m.set(name,v)}
+/* copia del file con i valori inseriti (ed eventualmente i campi fissati), una per costruzione */
+async function libOf(si,FL){
+  const S=sources[si],vals=FV.get(si);
+  if(!S.nf||!vals||!vals.size)return S.lib;
+  if(FL.has(si))return FL.get(si);
+  const L=PDFLib,D=await L.PDFDocument.load(S.buf,{ignoreEncryption:true,updateMetadata:false}),form=D.getForm();
+  for(const[name,v]of(vals||new Map())){
+    try{const f=form.getField(name);
+      if(f instanceof L.PDFTextField)f.setText(String(v));
+      else if(f instanceof L.PDFCheckBox)v?f.check():f.uncheck();
+      else if(f instanceof L.PDFDropdown||f instanceof L.PDFOptionList){if(v)f.select(String(v));else f.clear()}
+      else if(f instanceof L.PDFRadioGroup){if(v)f.select(String(v));else f.clear()}
+    }catch(e){}
+  }
+  try{FM.mode==="flat"?form.flatten():form.updateFieldAppearances()}catch(e){try{form.updateFieldAppearances()}catch(e2){}}
+  /* pdf-lib, fissando i campi, può lasciare nelle pagine riferimenti a note cancellate: li togliamo */
+  for(const pg of D.getPages()){const an=pg.node.Annots();if(!an)continue;for(let i=an.size()-1;i>=0;i--){const r=an.get(i);if(r instanceof PDFLib.PDFRef&&!D.context.lookup(r))an.remove(i)}}
+  FL.set(si,D);return D;
+}
+/* campi da registrare nel modulo del PDF finale, se restano compilabili */
+function widgetTops(out,page,set){
+  const P=PDFLib.PDFName,an=page.node.Annots();if(!an)return;
+  for(let i=0;i<an.size();i++){
+    let ref=an.get(i),o=out.context.lookup(ref);
+    if(!o||!o.get||o.get(P.of("Subtype"))!==P.of("Widget"))continue;
+    let guard=0;while(o.get(P.of("Parent"))&&guard++<20){ref=o.get(P.of("Parent"));o=out.context.lookup(ref)}
+    if(ref instanceof PDFLib.PDFRef)set.add(ref);
+  }
+}
+function fmRender(){
+  const box=$("#fmlist"),parts=[];
+  sources.forEach((S,si)=>{
+    const fs=fieldsOf(si);if(!fs.length)return;
+    parts.push(`<h4>${esc(S.name)}</h4><div class="ff">`+fs.map((f,k)=>{
+      const id=`fm_${si}_${k}`,lab=`<label for="${id}">${esc(f.name)}</label>`,dis=f.readOnly?" disabled":"",d=`data-si="${si}" data-n="${esc(f.name)}"`;
+      if(f.type==="text")return lab+`<input type="text" id="${id}" ${d} value="${esc(String(f.value))}"${dis}>`;
+      if(f.type==="checkbox")return lab+`<input type="checkbox" id="${id}" ${d}${f.value?" checked":""}${dis}>`;
+      return lab+`<select id="${id}" ${d}${dis}><option value="">—</option>${f.options.map(o=>`<option${o===f.value?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
+    }).join("")+"</div>");
+  });
+  box.innerHTML=parts.join("")||"<p>Nessun campo da compilare nei file aggiunti.</p>";
+  document.querySelectorAll("#fmMode [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===FM.mode));
+}
+$("#fmlist").addEventListener("input",e=>{const t=e.target;if(!t.dataset.n)return;setField(+t.dataset.si,t.dataset.n,t.type==="checkbox"?t.checked:t.value)});
+$("#fmlist").addEventListener("change",e=>{const t=e.target;if(!t.dataset.n)return;setField(+t.dataset.si,t.dataset.n,t.type==="checkbox"?t.checked:t.value)});
+$("#fmMode").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(b){FM.mode=b.dataset.m;fmRender()}});
+function openFm(){$("#fm").classList.remove("hide");fmRender()}
+function closeFm(){$("#fm").classList.add("hide")}
+$("#fmbtn").onclick=openFm;$("#fmx").onclick=closeFm;$("#fm").addEventListener("click",e=>{if(e.target.id==="fm")closeFm()});
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -706,7 +854,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#cf"))closeCf();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 (()=>{const n=8,cx=32,cy=30,ro=24,ri=18;let d="";for(let i=0;i<n;i++){const a=i*2*Math.PI/n,pt=(da,r)=>(cx+r*Math.cos(a+da)).toFixed(1)+","+(cy+r*Math.sin(a+da)).toFixed(1);d+=(i?"L":"M")+pt(-.3,ri)+"L"+pt(-.17,ro)+"L"+pt(.17,ro)+"L"+pt(.3,ri)}$("#gp").setAttribute("d",d+"Z")})();
 
 /* ---- filigrana ---- */
