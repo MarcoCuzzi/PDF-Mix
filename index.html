@@ -17,6 +17,7 @@
 <header>
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" style="color:var(--ink);flex:none" aria-hidden="true"><defs><filter id="w"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs><g filter="url(#w)"><circle cx="32" cy="32" r="13" fill="var(--sun)"/><ellipse cx="32" cy="32" rx="28" ry="8" transform="rotate(-22 32 32)" stroke="var(--hot)"/><path d="M8 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" stroke="var(--cool)" stroke-width="2"/></g></svg>
 <div><h1>PDF<span>·</span>MIX</h1><p class="tag">unisci, riordina, ruota — tutto nel tuo browser, i file non partono mai</p></div>
+<button class="anon" id="anon" aria-pressed="false" title="Modalità anonima: non salva niente su questo dispositivo">🕶<span>Anonima</span></button>
 <button class="gear" id="gear" aria-label="Impostazioni" title="Impostazioni"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style="overflow:visible"><defs><path id="gp" stroke-linejoin="round"/></defs><g filter="url(#w)"><use href="#gp" transform="translate(5,6)" fill="var(--ink)" stroke="var(--ink)" stroke-width="3"/><use href="#gp" transform="translate(3.5,4)" fill="var(--hot)" stroke="var(--ink)" stroke-width="3"/><use href="#gp" transform="translate(2,2.2)" fill="var(--hot)" stroke="var(--ink)" stroke-width="3"/><g class="gf"><use href="#gp" fill="var(--sun)" stroke="var(--ink)" stroke-width="3"/><circle cx="32" cy="30" r="7" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20A16 16 0 0 1 30 14" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".7"/></g></g></svg><span class="gb">?</span></button>
 </header>
 
@@ -44,6 +45,7 @@
 <button class="btn" id="clear">🗑 Svuota</button>
 <span class="sp"></span>
 <span id="count"></span>
+<button id="asTag" class="astag" type="button"></button>
 <input id="fname" value="unito.pdf" aria-label="Nome del file" spellcheck="false">
 <button class="btn cool big pulse" id="merge">⬇ Unisci e scarica</button>
 </div>
@@ -57,7 +59,7 @@
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
-<label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Se la pagina si chiude o si ricarica, puoi riprendere da dove eri rimasto. I file restano salvati solo nel browser di questo dispositivo finché non svuoti il lavoro o spegni l’opzione: non usarla su computer condivisi.</small></span><input type="checkbox" id="asOn" class="sw"></label>
+<label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Attiva di base: se la pagina si chiude o si ricarica, riprendi da dove eri rimasto. I file restano solo nel browser di questo dispositivo e si cancellano da soli dopo 7 giorni dall’ultima modifica, quando svuoti il lavoro o con la modalità anonima 🕶 (in alto). Su un computer non tuo usa la modalità anonima, oppure una finestra in incognito del browser.</small></span><input type="checkbox" id="asOn" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>
 <div class="opt" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span><b>Filigrana</b><small>Aggiunge un testo o un’immagine sulle pagine del PDF finale.</small></span><input type="checkbox" id="wmOn" class="sw"></div>
 <div id="wmset" class="hide">

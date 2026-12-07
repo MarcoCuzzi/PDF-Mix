@@ -865,7 +865,8 @@ const IDB={db:null,
   async run(store,mode,fn){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction(store,mode),st=t.objectStore(store);let res;const q=fn(st);if(q)q.onsuccess=()=>{res=q.result};t.oncomplete=()=>ok(res);t.onerror=t.onabort=()=>ko(t.error)})},
   get(s,k){return this.run(s,"readonly",st=>st.get(k))},put(s,k,v){return this.run(s,"readwrite",st=>st.put(v,k))},clear(s){return this.run(s,"readwrite",st=>st.clear())}
 };
-try{AS.on=localStorage.getItem("pdfmix_as")==="1"}catch(e){}
+AS.on=true;try{AS.on=localStorage.getItem("pdfmix_anon")!=="1"}catch(e){}
+const AS_DAYS=7;
 let asT=null,asBusy=false,asAgain=false,asWarned=false;
 function asSave(){if(!AS.on)return;clearTimeout(asT);asT=setTimeout(asWrite,700)}
 function asState(){
@@ -885,18 +886,21 @@ async function asWrite(){
   finally{asBusy=false;if(asAgain){asAgain=false;asSave()}}
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){clearTimeout(asT);asWrite()}});
-async function asSetOn(on){
-  AS.on=on;try{localStorage.setItem("pdfmix_as",on?"1":"0")}catch(e){}
-  if(on){AS.saved=0;asSave();toast("Il lavoro verrà ricordato su questo dispositivo ✦")}
-  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}toast("Lavoro salvato cancellato da questo dispositivo")}
+async function asSetOn(on,quiet){
+  AS.on=on;try{localStorage.setItem("pdfmix_anon",on?"0":"1")}catch(e){}asUi();
+  if(on){AS.saved=0;asSave();if(!quiet)toast("💾 Il lavoro viene ricordato su questo dispositivo")}
+  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
 }
+function asUi(){
+  const a=$("#anon");a.classList.toggle("on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
+  const t=$("#asTag");t.textContent=AS.on?"💾 salvato qui":"🕶 anonima";t.classList.toggle("anon-on",!AS.on);
+  t.title=AS.on?"Il lavoro è salvato su questo dispositivo per 7 giorni. Tocca per passare alla modalità anonima.":"Modalità anonima: niente viene salvato. Tocca per tornare a ricordare il lavoro.";
+  const c=$("#asOn");if(c)c.checked=AS.on;
+}
+$("#anon").onclick=()=>asSetOn(!AS.on);$("#asTag").onclick=()=>asSetOn(!AS.on);
 $("#asOn").onchange=e=>asSetOn(e.target.checked);
-/* suggerimento una volta sola, sul telefono, dove una ricarica per sbaglio è più facile */
-function asHint(){
-  if(AS.on||!pages.length||!matchMedia("(pointer:coarse)").matches)return;
-  try{if(localStorage.getItem("pdfmix_ash"))return;localStorage.setItem("pdfmix_ash","1")}catch(e){return}
-  setTimeout(()=>toast("Suggerimento: in ⚙ puoi attivare «Ricorda il lavoro», per non perderlo se la pagina si ricarica"),1500);
-}
+/* il salvataggio è attivo di base: nessun suggerimento da mostrare */
+function asHint(){}
 async function asRestore(st){
   const lost=[];let ok=0;
   for(let i=0;i<st.nsrc;i++){
@@ -924,6 +928,7 @@ async function asCheck(){
   if(!AS.on||!window.indexedDB)return;
   let st=null;try{st=await IDB.get("kv","state")}catch(e){return}
   if(!st||!st.pages||!st.pages.length)return;
+  if(Date.now()-st.t>AS_DAYS*864e5){try{await IDB.clear("files");await IDB.put("kv","state",null)}catch(e){}toast(`Il lavoro salvato più di ${AS_DAYS} giorni fa è stato cancellato`);return}
   const d=new Date(st.t),files=st.names.length;
   $("#asrmsg").textContent=`Hai un lavoro salvato su questo dispositivo: ${st.pages.length} pagin${st.pages.length===1?"a":"e"} da ${files} file, del ${d.toLocaleDateString("it-IT")} alle ${d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}.`;
   $("#asr").classList.remove("hide");
@@ -1292,4 +1297,4 @@ $("#sigPlace").onclick=openPl;
 let plRz;window.addEventListener("resize",()=>{if(!$("#pl").classList.contains("hide")){clearTimeout(plRz);plRz=setTimeout(plPage,250)}});
 sigLoad();renderSigs();
 applyS();
-asCheck();
+asUi();asCheck();
