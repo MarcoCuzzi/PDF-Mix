@@ -165,11 +165,22 @@ const anyCloud=()=>canSpeak&&speechSynthesis.getVoices().some(v=>!v.localService
 function voiceFor(l){const vs=voicesOf(l).filter(usable);return vs.find(v=>v.name===VS[l])||vs[0]||null}
 const vLabel=v=>v.name.replace(/^(Microsoft|Google|Apple)\s+/,"").replace(/\s*-\s*(Italian|English).*$/i,"").replace(/\bOnline\b\s*/,"").replace(/\s*\(Natural\)/i,"");
 const BRAND=()=>/Edg\//.test(navigator.userAgent)?"Microsoft (Edge)":/Chrome\//.test(navigator.userAgent)?"Google (Chrome)":/Safari\//.test(navigator.userAgent)?"Apple (Safari)":"il fornitore del browser";
+const UA=navigator.userAgent;
+const PLAT=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)?"ios":/Android/.test(UA)?"android":/Firefox\//.test(UA)?"firefox":"desk";
+/* dove si trovano voci migliori, per ogni tipo di dispositivo */
+const MORE={
+ ios:"Su iPhone e iPad tutti i browser usano le voci di Apple, che funzionano sul dispositivo: qui le voci online non esistono. Per una voce più naturale scaricala: Impostazioni → Accessibilità → Contenuto letto ad alta voce → Voci → Italiano → scegli una voce (es. Federica o Luca) nella versione «Migliorata» o «Premium». Poi riapri PDF·MIX e sceglila qui sotto.",
+ android:"Su Android il browser usa le voci di Google installate sul telefono, che funzionano sul dispositivo: qui le voci online non esistono. Per una voce più naturale: Impostazioni → cerca «Sintesi vocale» → Servizi di sintesi vocale di Google → Installa dati vocali → Italiano → scarica una voce di qualità alta. Poi riapri PDF·MIX e sceglila qui sotto.",
+ firefox:"Firefox usa solo le voci del sistema, che funzionano sul dispositivo: qui le voci online non esistono. Le voci online più naturali le trovi aprendo PDF·MIX con Microsoft Edge (Isabella ed Elsa «Natural», le più realistiche) o con Google Chrome sul computer.",
+ desk:"Questo browser offre solo voci del sistema, che funzionano sul dispositivo. Le voci online più naturali le trovi aprendo PDF·MIX con Microsoft Edge (Isabella ed Elsa «Natural», le più realistiche) o con Google Chrome. Su Windows puoi anche aggiungere voci del sistema: Impostazioni → Ora e lingua → Voce."};
 function voiceBtnSync(){
   const b=$("#lrVoiceBtn");if(!b||!canSpeak)return;
   const l=VS.lang==="auto"?"it":VS.lang,v=voiceFor(l);
   b.innerHTML=`🎙 Voce: <span class="vn">${v?esc(vLabel(v)):"—"}</span>${v&&!v.localService?" ☁":""}`;
-  const h=$("#lrCloudHint");if(h)h.classList.toggle("hide",VS.cloud||!anyCloud()||!$("#lrVoices").classList.contains("hide"));
+  const h=$("#lrCloudHint");if(h){const c=anyCloud(),open=!$("#lrVoices").classList.contains("hide");
+    h.classList.toggle("hide",open||VS.cloud||VS.seen);
+    $("#lrHintTxt").textContent=c?"✦ Su questo browser ci sono voci online, più naturali di quella in uso.":"🎙 Su questo dispositivo ci sono solo voci locali (niente voci online).";
+    $("#lrCloudGo").textContent=c?"Scopri e attiva":"Come avere una voce migliore"}
 }
 const voRow=(l,v,cur,off)=>`<label class="vo${cur&&v.name===cur.name?" on":""}${off?" off":""}"><input type="radio" name="vo_${l}" value="${esc(v.name)}"${cur&&v.name===cur.name?" checked":""}${off?" disabled":""}><span>${esc(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}<button type="button" class="chip" data-try="${l}" data-v="${esc(v.name)}" title="Ascolta una frase di prova">▶ prova</button></label>`;
 function voicesFill(){
@@ -182,12 +193,11 @@ function voicesFill(){
   const cl=all.map(({l,vs,cur})=>{const x=vs.filter(v=>!v.localService);
     return x.length?`<div class="vg"><b>${LANGS[l]}</b>`+x.map(v=>voRow(l,v,cur,!VS.cloud)).join("")+"</div>":""}).join("");
   box.innerHTML=
-   `<section class="vsec cloud"><div class="vhead"><h4>☁ Voci online <small>più naturali e fluide</small></h4>`+
+   `<section class="vsec cloud"><div class="vhead"><h4>☁ Voci online <small>${cl?"più naturali e fluide":"— non disponibili qui"}</small></h4>`+
    (cl?`<label class="vsw"><span>${VS.cloud?"Attive":"Spente"}</span><input type="checkbox" id="vCloud" class="sw"${VS.cloud?" checked":""} aria-label="Usa le voci online"></label>`:"")+`</div>`+
    (cl?`<div id="vAsk" class="vask hide"><b>Prima di attivarle</b><p>Con una voce online il browser invia il testo che stai ascoltando, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>, che lo trasforma in audio. PDF·MIX non riceve e non conserva quel testo, ma non controlla cosa ne fa il fornitore: vale la sua informativa sulla privacy. Non usarle per documenti riservati (dati sanitari, contratti, documenti d’identità…). Puoi spegnerle quando vuoi.</p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Ho capito, attiva</button></div></div>`+
      `<p class="lrnote">${VS.cloud?`Attive: il testo letto con una voce ☁ va a ${BRAND()}.`:`Spente: puoi ascoltare la frase di prova (solo quella viene inviata) e poi attivarle.`} <a href="#" data-priv>Informativa privacy</a></p>${cl}`
-    :`<p class="lrnote">Questo browser non offre voci online. Le hanno Microsoft Edge (voci «Natural», le più realistiche) e Google Chrome sul computer. <a href="#" data-priv>Informativa privacy</a></p>`)+
-   `</section><section class="vsec dev"><h4>📱 Sul dispositivo <small>privato: il testo non esce dal tuo dispositivo</small></h4>${loc}</section><p class="lrnote">✦ naturale = più fluida. Altre voci sul dispositivo si aggiungono dalle impostazioni del sistema (Windows: Impostazioni → Ora e lingua → Voce; Android: Sintesi vocale di Google; iPhone: Accessibilità → Contenuto letto ad alta voce → Voci, versione «Migliorata»).</p>`;
+    :`<p class="vnone"><b>Non disponibili su questo ${PLAT==="ios"?"iPhone/iPad":PLAT==="android"?"telefono Android":"browser"}.</b> ${MORE[PLAT]}</p><p class="lrnote"><a href="#" data-priv>Informativa privacy</a></p>`)+   `</section><section class="vsec dev"><h4>📱 Sul dispositivo <small>privato: il testo non esce dal tuo dispositivo</small></h4>${loc}</section><p class="lrnote">✦ naturale = voce di qualità alta, più fluida.</p>`;
 }
 function cloudSet(on){
   VS.cloud=on;
@@ -196,7 +206,7 @@ function cloudSet(on){
   vsSave();voicesFill();ttsRestart();toast(on?"☁ Voci online attive":"📱 Solo voci sul dispositivo");
 }
 if(canSpeak)speechSynthesis.addEventListener?.("voiceschanged",()=>{if(!LR().classList.contains("hide"))voicesFill()});
-const voicesToggle=open=>{const b=$("#lrVoices");b.classList.toggle("hide",open===undefined?undefined:!open);$("#lrVoiceBtn").setAttribute("aria-expanded",String(!b.classList.contains("hide")));voicesFill()};
+const voicesToggle=open=>{const b=$("#lrVoices");if(!VS.seen){VS.seen=true;vsSave()}b.classList.toggle("hide",open===undefined?undefined:!open);$("#lrVoiceBtn").setAttribute("aria-expanded",String(!b.classList.contains("hide")));voicesFill()};
 $("#lrVoiceBtn").onclick=()=>voicesToggle();
 $("#lrCloudGo").onclick=()=>{voicesToggle(true);$("#lrVoices .cloud")?.scrollIntoView({block:"nearest"})};
 $("#lrVoices").addEventListener("change",e=>{const r=e.target;
