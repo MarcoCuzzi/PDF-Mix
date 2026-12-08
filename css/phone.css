@@ -51,5 +51,5 @@ html.has-pages .wrap{padding-bottom:110px}
 #grid.selm{padding-bottom:190px}
 
 /* fluidità: le schede fuori dallo schermo non vengono disegnate finché non servono */
-#grid:not(.selm) .pg{content-visibility:auto;contain-intrinsic-size:auto 250px}
+#grid:not(.selm) .pg{content-visibility:auto;contain-intrinsic-size:auto 340px}
 .pg{contain:layout style}
