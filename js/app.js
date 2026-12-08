@@ -1097,8 +1097,8 @@ const closeSt=()=>$("#st").classList.add("hide");
 /* informativa privacy: dalle impostazioni e dal pannello delle voci */
 const closePr=()=>$("#pr").classList.add("hide");
 /* Titolare del trattamento: da completare con nome e contatto reali (obbligatori per l'art. 13 GDPR) */
-const PRIV={titolare:"",email:""};
-const privFill=()=>{document.querySelectorAll("[data-priv-tit]").forEach(x=>x.textContent=PRIV.titolare||"[nome del titolare da completare]");document.querySelectorAll("[data-priv-mail]").forEach(x=>{x.textContent="";if(PRIV.email){const a=document.createElement("a");a.href="mailto:"+PRIV.email;a.textContent=PRIV.email;x.append(a)}else x.textContent="[e-mail da completare]"})};
+const PRIV={titolare:"Marco Cuzzi",email:""};
+const privFill=()=>{document.querySelectorAll("[data-priv-tit]").forEach(x=>x.textContent=PRIV.titolare||"[nome del titolare]");document.querySelectorAll("[data-priv-mail]").forEach(x=>{x.textContent="";if(PRIV.email){const a=document.createElement("a");a.href="mailto:"+PRIV.email;a.textContent=PRIV.email;x.append(a)}else x.textContent="e-mail presto disponibile"})};
 window.openPrivacy=()=>{privFill();$("#pr").classList.remove("hide");$("#prOk").focus()};
 /* avviso privacy al primo accesso: informativa breve, si chiude con «Ho capito» e non torna */
 const PBN="pdfmix_privacy_ok";
