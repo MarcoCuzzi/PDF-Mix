@@ -88,7 +88,8 @@ function secHTML(i,r){
   const head=`<h4>Pagina ${i+1}${r.kind==="ocr"?' <small title="Testo riconosciuto dall’immagine: può contenere errori">· riconosciuto</small>':""}</h4>`;
   if(r.kind==="blank")return head+`<p class="lrnote">Pagina bianca.</p>`;
   if(!r.text.trim())return head+`<p class="lrnote">Nessun testo trovato.</p>`;
-  return head+r.text.split(/\n{2,}/).map(par=>`<p>${splitSent(par).map(s=>`<span class="s">${esc(s)}</span>`).join(" ")}</p>`).join("");
+  const pl=detLang(r.text);
+  return head+r.text.split(/\n{2,}/).map(par=>`<p data-l="${par.length>60?detLang(par,pl):pl}">${splitSent(par).map(s=>`<span class="s">${esc(s)}</span>`).join(" ")}</p>`).join("");
 }
 function setSec(i,html){const s=$("#lrText").querySelector(`section[data-i="${i}"]`);if(s)s.innerHTML=html}
 function prog(t){$("#lrProg").innerHTML=t}
@@ -142,31 +143,61 @@ async function runOcr(need,tok){
 }
 function closeReader(){RTok++;ttsStop();LR().classList.add("hide")}
 
-/* ---------- lettura ad alta voce ---------- */
-const TTS={on:false,i:0,u:null};
+/* ---------- lettura ad alta voce ----------
+   Usa le voci del dispositivo e del browser (speechSynthesis). Le voci migliori («naturali») cambiano
+   da sistema a sistema: le mettiamo in cima. Le voci «online» mandano il testo al servizio del browser
+   (Microsoft, Google, Apple) per pronunciarlo: sono segnate ☁ e non vengono scelte da sole. */
 const canSpeak="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
+const IT=/\b(il|lo|la|gli|le|che|di|del|della|dei|delle|per|non|una|uno|sono|con|nel|nella|anche|questo|questa|come|più|è)\b/gi;
+const EN=/\b(the|and|of|to|is|that|with|for|are|this|it|was|be|on|as|by|from|have|which|not|you)\b/gi;
+function detLang(t,def="it"){const a=(t.match(IT)||[]).length,b=(t.match(EN)||[]).length;return b>a*1.3&&b>=3?"en":a>b*1.3&&a>=3?"it":def}
+const LANGS={it:"Italiano",en:"English"};
+const VQ=v=>(/natural|neural|premium|enhanced|siri|wavenet|studio|journey/i.test(v.name+" "+v.voiceURI)?3:/google|microsoft/i.test(v.name)?2:1);
+function voicesOf(l){if(!canSpeak)return[];return speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith(l)).sort((a,b)=>(VQ(b)-VQ(a))||((b.localService?1:0)-(a.localService?1:0))||a.name.localeCompare(b.name))}
+const VS={lang:"auto",it:"",en:""};
+try{Object.assign(VS,JSON.parse(localStorage.getItem("pdfmix_tts")||"{}"))}catch(e){}
+const vsSave=()=>{try{localStorage.setItem("pdfmix_tts",JSON.stringify(VS))}catch(e){}};
+/* voce per una lingua: quella scelta, altrimenti la migliore SUL DISPOSITIVO, altrimenti la migliore */
+function voiceFor(l){const vs=voicesOf(l);return vs.find(v=>v.name===VS[l])||vs.find(v=>v.localService)||vs[0]||null}
+const vLabel=v=>v.name.replace(/^(Microsoft|Google|Apple)\s+/,"").replace(/\s*-\s*(Italian|English).*$/i,"").replace(/\bOnline\b\s*/,"");
 function voicesFill(){
-  const sel=$("#lrVoice");if(!canSpeak){$("#lrPlay").disabled=true;$("#lrPlay").title="Questo browser non sa leggere ad alta voce";sel.innerHTML="";return}
-  const vs=speechSynthesis.getVoices(),it=vs.filter(v=>/^it/i.test(v.lang)),list=it.length?it:vs;
-  let saved="";try{saved=localStorage.getItem("pdfmix_voice")||""}catch(e){}
-  sel.innerHTML=list.map(v=>`<option value="${esc(v.name)}"${v.name===saved?" selected":""}>${esc(v.name.replace(/^(Microsoft|Google)\s+/,""))}</option>`).join("")||"<option>Voce del sistema</option>";
+  if(!canSpeak){$("#lrPlay").disabled=true;$("#lrPlay").title="Questo browser non sa leggere ad alta voce";$("#lrVoiceBtn").disabled=true;return}
+  $("#lrLang").value=VS.lang;
+  const box=$("#lrVoices");if(box.classList.contains("hide"))return;
+  box.innerHTML=Object.keys(LANGS).map(l=>{
+    const vs=voicesOf(l),cur=voiceFor(l);
+    return `<div class="vg"><b>${LANGS[l]}</b>`+(vs.length?vs.map(v=>`<label class="vo${cur&&v.name===cur.name?" on":""}"><input type="radio" name="vo_${l}" value="${esc(v.name)}"${cur&&v.name===cur.name?" checked":""}><span>${esc(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}${v.localService?'<em title="Funziona sul dispositivo, anche senza internet">📱</em>':'<em class="cl" title="Online: il testo viene inviato al servizio del browser per pronunciarlo">☁ online</em>'}<button type="button" class="chip" data-try="${l}" data-v="${esc(v.name)}">▶ prova</button></label>`).join(""):`<p class="lrnote">Nessuna voce ${LANGS[l].toLowerCase()} su questo dispositivo: si può aggiungere dalle impostazioni di sintesi vocale del sistema.</p>`)+"</div>";
+  }).join("")+`<p class="lrnote">✦ naturale = più fluida. 📱 = sul dispositivo, senza internet. ☁ online = il testo va al servizio del browser (Microsoft, Google o Apple) per essere pronunciato. Altre voci si aggiungono dalle impostazioni del sistema (su Windows: Impostazioni → Ora e lingua → Voce; su Android: Sintesi vocale di Google; su iPhone: Accessibilità → Contenuto letto ad alta voce → Voci).</p>`;
 }
 if(canSpeak)speechSynthesis.addEventListener?.("voiceschanged",()=>{if(!LR().classList.contains("hide"))voicesFill()});
+$("#lrVoiceBtn").onclick=()=>{const b=$("#lrVoices");b.classList.toggle("hide");$("#lrVoiceBtn").setAttribute("aria-expanded",String(!b.classList.contains("hide")));voicesFill()};
+$("#lrVoices").addEventListener("change",e=>{const r=e.target;if(r.name&&r.name.startsWith("vo_")){VS[r.name.slice(3)]=r.value;vsSave();voicesFill();ttsRestart()}});
+$("#lrVoices").addEventListener("click",e=>{const b=e.target.closest("[data-try]");if(!b)return;e.preventDefault();
+  const v=speechSynthesis.getVoices().find(x=>x.name===b.dataset.v);speechSynthesis.cancel();TTS.u=null;
+  const u=new SpeechSynthesisUtterance(b.dataset.try==="en"?"Hello! This is how I read your documents.":"Ciao! Così leggo i tuoi documenti.");if(v){try{u.voice=v;u.lang=v.lang}catch(err){}}u.rate=+$("#lrRate").value||1;speechSynthesis.speak(u);if(TTS.on){TTS.on=false;$("#lrPlay").textContent="▶ Continua";ttsMark()}});
+$("#lrLang").onchange=e=>{VS.lang=e.target.value;vsSave();ttsRestart()};
+
+/* la lettura procede a blocchi di frasi dello stesso paragrafo (meno pause tra una frase e l'altra);
+   la frase evidenziata segue la voce quando il browser lo comunica (eventi «boundary») */
+const TTS={on:false,i:0,u:null};
 const spans=()=>[...$("#lrText").querySelectorAll(".s")];
-function ttsMark(){spans().forEach((s,k)=>s.classList.toggle("now",TTS.on&&k===TTS.i))}
+function ttsMark(k){const all=spans();all.forEach(s=>s.classList.remove("now"));if(!TTS.on)return;const s=all[k===undefined?TTS.i:k];if(!s)return;s.classList.add("now");
+  const r=s.getBoundingClientRect(),box=$("#lrText").getBoundingClientRect();if(r.top<box.top+20||r.bottom>box.bottom-30)s.scrollIntoView({block:"center",behavior:"smooth"})}
 function ttsNext(){
   const all=spans();
   if(!TTS.on)return;
   if(TTS.i>=all.length){ttsStop();toast("📖 Lettura finita");return}
-  const s=all[TTS.i];ttsMark();
-  const r=s.getBoundingClientRect(),box=$("#lrText").getBoundingClientRect();
-  if(r.top<box.top+20||r.bottom>box.bottom-20)s.scrollIntoView({block:"center",behavior:"smooth"});
-  const u=new SpeechSynthesisUtterance(s.textContent);
-  const v=speechSynthesis.getVoices().find(x=>x.name===$("#lrVoice").value);
-  u.lang="it-IT";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
+  const first=all[TTS.i],par=first.parentElement,grp=[first];let len=first.textContent.length;
+  for(let k=TTS.i+1;k<all.length&&all[k].parentElement===par&&len+all[k].textContent.length<300;k++){grp.push(all[k]);len+=all[k].textContent.length+1}
+  const l=VS.lang==="auto"?(par.dataset.l||"it"):VS.lang,v=voiceFor(l);
+  let text="";const starts=[];for(const g of grp){starts.push(text.length);text+=g.textContent+" "}
+  const base=TTS.i;ttsMark(base);
+  const u=new SpeechSynthesisUtterance(text.trim());
+  u.lang=l==="en"?"en-US":"it-IT";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
   u.rate=+$("#lrRate").value||1;
-  u.onend=()=>{if(TTS.on&&TTS.u===u){TTS.i++;ttsNext()}};
-  u.onerror=e=>{if(TTS.on&&TTS.u===u&&e.error!=="interrupted"&&e.error!=="canceled"){TTS.i++;ttsNext()}};
+  u.onboundary=e=>{if(TTS.u!==u)return;let k=0;while(k+1<starts.length&&starts[k+1]<=e.charIndex)k++;ttsMark(base+k)};
+  u.onend=()=>{if(TTS.on&&TTS.u===u){TTS.i=base+grp.length;ttsNext()}};
+  u.onerror=e=>{if(TTS.on&&TTS.u===u&&e.error!=="interrupted"&&e.error!=="canceled"){TTS.i=base+grp.length;ttsNext()}};
   TTS.u=u;speechSynthesis.speak(u);
 }
 function ttsPlay(from){
@@ -177,14 +208,14 @@ function ttsPlay(from){
   if(from!==undefined)TTS.i=from;
   TTS.on=true;$("#lrPlay").textContent="⏸ Pausa";ttsNext();
 }
-function ttsPause(){TTS.on=false;TTS.u=null;if(canSpeak)speechSynthesis.cancel();$("#lrPlay").textContent="▶ Continua";ttsMark()}
+/* la pausa ricomincia dalla frase evidenziata */
+function ttsPause(){const now=spans().findIndex(s=>s.classList.contains("now"));if(now>=0)TTS.i=now;TTS.on=false;TTS.u=null;if(canSpeak)speechSynthesis.cancel();$("#lrPlay").textContent="▶ Continua";ttsMark()}
 function ttsStop(){TTS.on=false;TTS.u=null;TTS.i=0;if(canSpeak)speechSynthesis.cancel();const b=$("#lrPlay");if(b)b.textContent="▶ Ascolta";ttsMark()}
-function ttsRestart(){if(TTS.on){speechSynthesis.cancel();TTS.u=null;ttsNext()}}
+function ttsRestart(){if(TTS.on){const now=spans().findIndex(s=>s.classList.contains("now"));if(now>=0)TTS.i=now;speechSynthesis.cancel();TTS.u=null;ttsNext()}}
 
 $("#lrPlay").onclick=()=>ttsPlay();
 $("#lrStop").onclick=ttsStop;
 $("#lrRate").onchange=e=>{try{localStorage.setItem("pdfmix_rate",e.target.value)}catch(err){}ttsRestart()};
-$("#lrVoice").onchange=e=>{try{localStorage.setItem("pdfmix_voice",e.target.value)}catch(err){}ttsRestart()};
 try{const r=localStorage.getItem("pdfmix_rate");if(r)$("#lrRate").value=r}catch(e){}
 $("#lrText").addEventListener("click",e=>{const s=e.target.closest(".s");if(!s)return;ttsPlay(spans().indexOf(s))});
 $("#lrCopy").onclick=async()=>{

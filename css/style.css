@@ -235,3 +235,12 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 #lrText .s.now{background:var(--sun);color:#1d2a44;box-shadow:0 0 0 2px var(--sun)}
 .lrnote{color:var(--soft);font-style:italic;font-size:15px}
 .lrfoot{color:var(--soft);font-size:11px;text-align:center}
+#lrVoices{max-height:38vh;overflow:auto;border:2px dashed var(--soft);border-radius:8px;padding:10px;display:grid;gap:10px}
+#lrVoices .vg{display:grid;gap:4px}
+#lrVoices .vo{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 6px;border-radius:6px;cursor:pointer}
+#lrVoices .vo.on{background:rgba(31,174,159,.15)}
+#lrVoices .vo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lrVoices em{font-style:normal;font-size:11px;font-weight:700;white-space:nowrap}
+#lrVoices em.cl{color:var(--hot)}
+#lrVoices .chip{padding:3px 8px;font-size:11px}
+#lrVoices .lrnote{font-size:12px;margin:0}
