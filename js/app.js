@@ -1104,7 +1104,7 @@ window.openPrivacy=()=>{privFill();$("#pr").classList.remove("hide");$("#prOk").
 const PBN="pdfmix_privacy_ok";
 const pbnClose=()=>{$("#pbn").classList.add("hide");try{localStorage.setItem(PBN,"1")}catch(e){}};
 try{if(localStorage.getItem(PBN)!=="1")$("#pbn").classList.remove("hide")}catch(e){$("#pbn").classList.remove("hide")}
-$("#pbnOk").onclick=pbnClose;$("#pbnInfo").onclick=()=>{pbnClose();window.openPrivacy()};
+$("#pbnOk").onclick=pbnClose;document.querySelectorAll("[data-open-priv]").forEach(a=>a.onclick=e=>{e.preventDefault();window.openPrivacy()});$("#pbnInfo").onclick=()=>{pbnClose();window.openPrivacy()};
 $("#privBtn").onclick=window.openPrivacy;$("#prx").onclick=closePr;$("#prOk").onclick=closePr;$("#pr").onclick=e=>{if(e.target===$("#pr"))closePr()};
 $("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#asOn").checked=AS.on;$("#st").classList.remove("hide")};
 $("#stx").onclick=closeSt;

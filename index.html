@@ -78,12 +78,13 @@
 <p class="hint" id="hint">Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.</p>
 <div id="grid"></div>
 </div>
+<footer class="legal">⚠ Servizio gratuito, fornito così com’è e senza garanzie: <b>conserva sempre una copia dei tuoi file originali</b> e controlla il PDF finale prima di usarlo. · <a href="#" data-open-priv>Privacy e termini d’uso</a> · © Marco Cuzzi</footer>
 </div>
 <input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple class="hide">
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
 <div class="opt" id="instRow"><span><b>📲 Installa come app</b><small id="instTxt">PDF·MIX sul telefono o sul computer come un’app: icona sua, finestra sua, funziona anche senza internet.</small></span><button class="btn cool" id="instBtn">Installa</button></div>
-<div class="opt"><span><b>🔒 Privacy</b><small>Cosa succede ai tuoi file e ai tuoi testi: in breve, restano sul tuo dispositivo.</small></span><button class="btn" id="privBtn">Leggi</button></div>
+<div class="opt"><span><b>🔒 Privacy e termini d’uso</b><small>Cosa succede ai tuoi file (restano sul tuo dispositivo) e le condizioni del servizio, gratuito e senza garanzie.</small></span><button class="btn" id="privBtn">Leggi</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
 <label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Attiva di base: se la pagina si chiude o si ricarica, riprendi da dove eri rimasto. I file restano solo nel browser di questo dispositivo e si cancellano da soli dopo 7 giorni dall’ultima modifica, quando svuoti il lavoro o con la modalità anonima 🕶 (in alto). Su un computer non tuo usa la modalità anonima, oppure una finestra in incognito del browser.</small></span><input type="checkbox" id="asOn" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>
@@ -185,9 +186,9 @@
 <small style="color:var(--soft);font-size:11px;display:block">La password resta solo in questa pagina e non viene salvata. Il PDF finale non avrà password: le pagine di questo file diventano immagini.</small>
 <div class="pf"><button class="btn" id="pwno" type="button">Non aggiungere questo file</button></div>
 </div></div>
-<div id="pbn" class="pbn hide" role="region" aria-label="Avviso privacy"><p>🔒 <b>Privacy:</b> i tuoi file restano sul tuo dispositivo. PDF·MIX usa solo la memoria del browser per funzionare (strumenti tecnici, nessun consenso richiesto): niente cookie di profilazione, statistiche o pubblicità.</p><div class="pbnb"><button class="btn" id="pbnInfo">Informativa completa</button><button class="btn cool" id="pbnOk">Ho capito</button></div></div>
+<div id="pbn" class="pbn hide" role="region" aria-label="Avviso privacy"><p>🔒 <b>Privacy:</b> i tuoi file restano sul tuo dispositivo. PDF·MIX usa solo la memoria del browser per funzionare (strumenti tecnici, nessun consenso richiesto): niente cookie di profilazione, statistiche o pubblicità.<br>⚠ Servizio gratuito e senza garanzie: <b>conserva sempre una copia dei tuoi originali.</b></p><div class="pbnb"><button class="btn" id="pbnInfo">Privacy e termini</button><button class="btn cool" id="pbnOk">Ho capito</button></div></div>
 <div id="pr" class="ov hide" style="z-index:40" role="dialog" aria-modal="true" aria-labelledby="prt"><div class="box sk prbox">
-<div class="ph"><b id="prt" style="font-size:20px">🔒 Informativa privacy</b><button class="btn" id="prx" aria-label="Chiudi">✕</button></div>
+<div class="ph"><b id="prt" style="font-size:20px">🔒 Privacy e termini d’uso</b><button class="btn" id="prx" aria-label="Chiudi">✕</button></div>
 <div class="prtext">
 <p class="prupd">Informativa ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 (GDPR) e dell’art. 122 del Codice privacy (d.lgs. 196/2003). Ultimo aggiornamento: 8 dicembre 2026.</p>
 <p><b>In breve:</b> PDF·MIX funziona dentro il tuo browser. I tuoi PDF, le immagini e i testi non vengono caricati su nessun server: noi non li riceviamo, non li vediamo e non li conserviamo. Non usiamo cookie, statistiche, pubblicità o profilazione.</p>
@@ -206,7 +207,8 @@
 <h4>6. Obbligo di fornire i dati</h4><p>Non ti chiediamo dati: non serve registrarsi. I dati di navigazione sono necessari per visitare il sito.</p>
 <h4>7. I tuoi diritti</h4><p>Puoi chiedere al titolare l’accesso ai tuoi dati, la rettifica, la cancellazione, la limitazione, la portabilità e opporti al trattamento (artt. 15–22 GDPR), scrivendo al contatto indicato al punto 1. Poiché il titolare non conserva dati che ti identificano, potrebbe non essere in grado di trovarli (art. 11 GDPR). Hai anche diritto di proporre <b>reclamo al Garante per la protezione dei dati personali</b> (www.garanteprivacy.it) o all’autorità del Paese dell’UE in cui vivi o lavori.</p>
 <h4>8. Decisioni automatizzate e assistenti IA</h4><p>Non ci sono decisioni automatizzate né profilazione. Gli strumenti per assistenti IA presenti nella pagina possono riordinare, ruotare o unire le pagine su tua richiesta, ma non restituiscono mai il contenuto dei documenti.</p>
-<h4>9. Modifiche</h4><p>Se l’informativa cambia, la nuova versione sarà pubblicata qui con la data aggiornata.</p>
+<h4>9. Termini d’uso e nessuna garanzia</h4><p class="prwarn">PDF·MIX è un servizio <b>gratuito</b>, fornito <b>«così com’è»</b>, senza garanzie di alcun tipo, espresse o implicite, sul funzionamento, sulla disponibilità o sul risultato. Il testo riconosciuto (OCR) e la lettura ad alta voce possono contenere errori. <b>Conserva sempre una copia dei tuoi file originali</b> e controlla il PDF finale prima di usarlo. Nei limiti consentiti dalla legge, l’autore non risponde di perdite di dati o di danni derivanti dall’uso del servizio; restano salvi i casi di dolo o colpa grave e i diritti che la legge non permette di escludere. Sei responsabile dei file che elabori e di avere il diritto di usarli. Il codice usa librerie di terzi con le rispettive licenze, elencate nel file LICENSE del progetto.</p>
+<h4>10. Modifiche</h4><p>Se l’informativa cambia, la nuova versione sarà pubblicata qui con la data aggiornata.</p>
 </div>
 <div class="pf"><button class="btn cool" id="prOk">Ho capito</button></div>
 </div></div>
