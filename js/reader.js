@@ -169,18 +169,18 @@ const UA=navigator.userAgent;
 const PLAT=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)?"ios":/Android/.test(UA)?"android":/Firefox\//.test(UA)?"firefox":"desk";
 /* dove si trovano voci migliori, per ogni tipo di dispositivo */
 const MORE={
- ios:"Su iPhone e iPad tutti i browser usano le voci di Apple, che funzionano sul dispositivo: qui le voci online non esistono. Per una voce più naturale scaricala: Impostazioni → Accessibilità → Contenuto letto ad alta voce → Voci → Italiano → scegli una voce (es. Federica o Luca) nella versione «Migliorata» o «Premium». Poi riapri PDF·MIX e sceglila qui sotto.",
- android:"Su Android il browser usa le voci di Google installate sul telefono, che funzionano sul dispositivo: qui le voci online non esistono. Per una voce più naturale: Impostazioni → cerca «Sintesi vocale» → Servizi di sintesi vocale di Google → Installa dati vocali → Italiano → scarica una voce di qualità alta. Poi riapri PDF·MIX e sceglila qui sotto.",
- firefox:"Firefox usa solo le voci del sistema, che funzionano sul dispositivo: qui le voci online non esistono. Le voci online più naturali le trovi aprendo PDF·MIX con Microsoft Edge (Isabella ed Elsa «Natural», le più realistiche) o con Google Chrome sul computer.",
- desk:"Questo browser offre solo voci del sistema, che funzionano sul dispositivo. Le voci online più naturali le trovi aprendo PDF·MIX con Microsoft Edge (Isabella ed Elsa «Natural», le più realistiche) o con Google Chrome. Su Windows puoi anche aggiungere voci del sistema: Impostazioni → Ora e lingua → Voce."};
+ ios:"<b>☁ Le voci online sono disponibili solo sul computer</b> (con Microsoft Edge o Google Chrome). Su iPhone e iPad si usano le voci 📱 locali di Apple. Per una voce più naturale scaricala: Impostazioni → Accessibilità → Contenuto letto ad alta voce → Voci → Italiano → una voce (es. Federica o Luca) in versione «Migliorata» o «Premium». Poi riapri PDF·MIX e sceglila qui sotto.",
+ android:"<b>☁ Le voci online sono disponibili solo sul computer</b> (con Microsoft Edge o Google Chrome). Su Android si usano le voci 📱 locali installate sul telefono. Per una voce più naturale: Impostazioni → cerca «Sintesi vocale» → Servizi di sintesi vocale di Google → Installa dati vocali → Italiano → scarica una voce di qualità alta. Poi riapri PDF·MIX e sceglila qui sotto.",
+ firefox:"<b>☁ Firefox non ha voci online.</b> Per attivarle apri PDF·MIX sul computer con Microsoft Edge (voci «Natural», le più realistiche) o con Google Chrome, poi 📖 Leggi → 🎙 Voce → tocca una voce con la scritta ☁ online e conferma.",
+ desk:"<b>☁ Questo browser non ha voci online.</b> Per attivarle apri PDF·MIX con Microsoft Edge (voci «Natural», le più realistiche) o con Google Chrome, poi 📖 Leggi → 🎙 Voce → tocca una voce con la scritta ☁ online e conferma. Su Windows puoi anche aggiungere voci locali: Impostazioni → Ora e lingua → Voce."};
 function voiceBtnSync(){
   const b=$("#lrVoiceBtn");if(!b||!canSpeak)return;
   const l=VS.lang==="auto"?"it":VS.lang,v=voiceFor(l);
   b.innerHTML=`🎙 Voce: <span class="vn">${v?esc(vLabel(v)):"predefinita"}</span> <span class="vk">${!v?"":v.localService?"📱 locale":"☁ online"}</span>`;
   const h=$("#lrCloudHint");if(h){const c=anyCloud(),open=!$("#lrVoices").classList.contains("hide");
     h.classList.toggle("hide",open||VS.cloud||VS.seen);
-    $("#lrHintTxt").textContent=c?"✦ Su questo browser ci sono anche voci ☁ online, più naturali.":"🎙 Su questo dispositivo ci sono solo voci locali (niente voci online).";
-    $("#lrCloudGo").textContent=c?"Scegli la voce":"Come avere una voce migliore"}
+    $("#lrHintTxt").textContent=c?"✦ Ci sono voci ☁ online più naturali: per attivarle tocca una di esse e conferma.":(PLAT==="ios"||PLAT==="android")?"🎙 Sul telefono ci sono solo voci 📱 locali: le voci ☁ online sono disponibili solo sul computer.":"🎙 Questo browser ha solo voci 📱 locali: le voci ☁ online ci sono con Edge o Chrome.";
+    $("#lrCloudGo").textContent=c?"Mostra le voci":"Come avere una voce migliore"}
 }
 /* pannello voci: per ogni lingua l'elenco di TUTTE le voci, ognuna con l'etichetta 📱 locale o ☁ online.
    Si sceglie toccando la voce. Scegliere una voce online la prima volta apre l'avviso privacy:
@@ -195,11 +195,10 @@ function voicesFill(){
   const vs=Object.keys(LANGS).map(l=>({l,vs:voicesOf(l),cur:voiceFor(l)}));
   const nL=vs.reduce((a,x)=>a+x.vs.filter(v=>v.localService).length,0),nC=vs.reduce((a,x)=>a+x.vs.filter(v=>!v.localService).length,0);
   const ask=PEND?`<div class="vask" id="vAsk"><p><b>☁ «${esc(PEND.label)}» è una voce online.</b> Il testo che ascolti verrà inviato, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>. PDF·MIX non lo riceve né lo conserva. Evitala per documenti riservati. <a href="#" data-priv>Informativa privacy</a></p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Usa questa voce</button></div></div>`:"";
-  box.innerHTML=ask+
-   `<p class="vstat">Su questo browser: <b>${nL} ${nL===1?"voce locale":"voci locali"}</b> 📱 (il testo non esce dal dispositivo) e <b>${nC} ${nC===1?"voce online":"voci online"}</b> ☁ (il testo va a ${BRAND()}).${VS.cloud?' Voci online consentite. <button type="button" class="chip" id="vOff">Torna alle sole voci locali</button>':nC?" Tocca una voce per sceglierla.":""}</p>`+
+  box.innerHTML=ask+(nC?"":`<p class="vnone">${MORE[PLAT]}</p>`)+
+   `<p class="vstat">Su questo browser: <b>${nL} ${nL===1?"voce locale":"voci locali"}</b> 📱 (il testo non esce dal dispositivo) e <b>${nC} ${nC===1?"voce online":"voci online"}</b> ☁ (il testo va a ${BRAND()}).${VS.cloud?' Voci online consentite. <button type="button" class="chip" id="vOff">Torna alle sole voci locali</button>':nC?" <b>Per attivare una voce online:</b> tocca una voce con la scritta ☁ online qui sotto e conferma.":""}</p>`+
    vs.map(({l,vs,cur})=>`<div class="vg"><b>${LANGS[l]}</b>`+(vs.length?vs.map(v=>voRow(l,v,cur)).join(""):`<p class="lrnote">Nessuna voce ${LANGS[l].toLowerCase()} su questo browser.</p>`)+"</div>").join("")+
-   (nC?"":`<p class="vnone"><b>Niente voci online qui.</b> ${MORE[PLAT]}</p>`)+
-   `<p class="lrnote">✦ naturale = voce di qualità alta, più fluida. <a href="#" data-priv>Informativa privacy</a></p>`;
+      `<p class="lrnote">✦ naturale = voce di qualità alta, più fluida. <a href="#" data-priv>Informativa privacy</a></p>`;
   if(PEND)$("#vAsk").scrollIntoView({block:"nearest"});
 }
 function cloudSet(on){
