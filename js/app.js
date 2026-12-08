@@ -1015,7 +1015,7 @@ $("#shX").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.targe
 /* «Altro»: prende da sola gli strumenti della barra segnati con data-tool, così un pulsante nuovo compare anche qui */
 function moreSheet(){
   const items=[...document.querySelectorAll("#bar [data-tool]")].filter(b=>!b.classList.contains("hide")).map(b=>{const t=b.textContent.trim(),sp=t.indexOf(" ");return{i:sp>0?t.slice(0,sp):"•",t:sp>0?t.slice(sp+1):t,go:()=>b.click(),hot:b.id==="clear"}});
-  if(!$("#instRow").classList.contains("hide"))items.push({i:"📲",t:"Installa come app",go:install});
+  if(!standalone())items.push({i:"📲",t:"Installa come app",go:install});
   items.push({i:"⚙",t:"Impostazioni",go:()=>$("#gear").click()});
   openSheet("Altro",items);
 }
@@ -1045,16 +1045,29 @@ $("#dkMerge").onclick=()=>$("#merge").click();
 const INST={ev:null};
 const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+/* il pulsante in Impostazioni è sempre visibile: installa subito se il browser lo permette, altrimenti spiega come fare */
 function instUi(){
-  const can=!standalone()&&location.protocol.startsWith("http")&&(INST.ev||isIOS());
-  $("#instRow").classList.toggle("hide",!can);
-  if(isIOS()&&!INST.ev){$("#instBtn").textContent="Come fare";}
+  const b=$("#instBtn"),t=$("#instTxt");$("#instRow").classList.remove("hide");
+  if(standalone()){b.textContent="✓ Installata";b.disabled=true;t.textContent="Stai già usando PDF·MIX come app.";return}
+  b.disabled=false;
+  if(!location.protocol.startsWith("http")){b.textContent="Come fare";t.textContent="Si installa dal sito (pdf-mix.pages.dev), non dal file aperto dal disco.";return}
+  b.textContent=INST.ev?"Installa":"Come fare";
+  t.textContent="PDF·MIX sul telefono o sul computer come un’app: icona sua, finestra sua, funziona anche senza internet.";
 }
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();INST.ev=e;instUi()});
 window.addEventListener("appinstalled",()=>{INST.ev=null;instUi();toast("📲 PDF·MIX installata ✦")});
+function instHelp(){
+  const ua=navigator.userAgent,n=()=>{},st=(i,t)=>({i,t,go:n});
+  if(!location.protocol.startsWith("http"))return openSheet("Installa come app",[st("1","Apri pdf-mix.pages.dev nel browser"),st("2","Torna qui in ⚙ Impostazioni e premi «Installa»")]);
+  if(isIOS())return openSheet("Installa su iPhone o iPad",[st("1","Apri il sito in Safari"),st("⬆","Tocca Condividi in basso"),st("＋","Scegli «Aggiungi alla schermata Home»"),st("✓","Conferma con «Aggiungi»")]);
+  if(/Android/i.test(ua))return openSheet("Installa su Android",[st("⋮","Apri il menu del browser (in alto a destra)"),st("📲","Scegli «Installa app» o «Aggiungi a schermata Home»"),st("✓","Conferma")]);
+  if(/Firefox/i.test(ua))return openSheet("Installa sul computer",[st("!","Firefox per computer non installa le web app"),st("→","Apri il sito con Chrome o Edge e premi di nuovo «Installa»")]);
+  if(/Safari/i.test(ua)&&!/Chrome|Chromium|Edg/i.test(ua))return openSheet("Installa sul Mac",[st("1","In Safari apri il menu File (o Condividi)"),st("2","Scegli «Aggiungi al Dock»")]);
+  openSheet("Installa sul computer",[st("⊕","Clicca l’icona di installazione a destra nella barra degli indirizzi"),st("⋮","Oppure menu del browser → «Installa PDF·MIX» (Chrome) o «App → Installa» (Edge)"),st("✓","Conferma")]);
+}
 async function install(){
   if(INST.ev){const e=INST.ev;INST.ev=null;e.prompt();try{await e.userChoice}catch(err){}instUi();return}
-  if(isIOS())openSheet("Installa su iPhone o iPad",[{i:"1",t:"Tocca Condividi ⬆ in Safari",go:()=>{}},{i:"2",t:"Scegli «Aggiungi alla schermata Home»",go:()=>{}},{i:"3",t:"Conferma con «Aggiungi»",go:()=>{}}]);
+  instHelp();
 }
 $("#instBtn").onclick=install;
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
