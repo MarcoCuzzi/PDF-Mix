@@ -169,7 +169,7 @@ function flipAfter(gr,before){
     }
     if(big&&prev.has(id)&&prev.get(id)!==lastOrder.get(id)){
       c.classList.add("moved");
-      {const r=c.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-(isPhone()?110:0))setTimeout(()=>c.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}),120)}
+      {const r=b;/* posizione finale, misurata prima dell'animazione */if(r.top<0||r.bottom>innerHeight-(isPhone()?110:0))setTimeout(()=>c.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}),120)}
       const t=document.createElement("span");t.className="mvk";t.textContent=`${prev.get(id)+1} → ${lastOrder.get(id)+1}`;c.append(t);
       setTimeout(()=>{c.classList.remove("moved");t.remove()},2200);
     }
