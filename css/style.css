@@ -267,3 +267,9 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 #lrVoices .vask.ok{border-color:var(--cool)}
 #lrVoices .vask .pf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 #lrVoices .vask #vYes{font-size:15px;display:block;width:100%;margin-bottom:6px}
+#lrVoices em.lo{color:var(--cool)}
+#lrVoices .vo.pend{outline:2px dashed var(--hot)}
+#lrVoices .vstat{margin:0;font-size:13px;line-height:1.45}
+#lrVoices .vstat .chip{margin-left:4px}
+#lrVoiceBtn .vk{font-size:12px}
+#lrVoices .vask .pf{flex-wrap:nowrap}

@@ -26,7 +26,7 @@ self.addEventListener("fetch",e=>{
     return;
   }
   const key=r.mode==="navigate"?"index.html":r;
-  e.respondWith(fetch(r).then(res=>{
+  e.respondWith(fetch(r,{cache:"no-cache"}).then(res=>{
     if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(key,cp))}
     return res;
   }).catch(()=>caches.match(key,{ignoreSearch:true}).then(hit=>hit||caches.match("index.html"))));

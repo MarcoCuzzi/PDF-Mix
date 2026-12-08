@@ -163,7 +163,7 @@ const anyCloud=()=>canSpeak&&speechSynthesis.getVoices().some(v=>!v.localService
 /* voce per una lingua: quella scelta (se permessa); altrimenti, con le voci online attive, la più naturale;
    altrimenti la migliore sul dispositivo */
 function voiceFor(l){const vs=voicesOf(l).filter(usable);return vs.find(v=>v.name===VS[l])||vs[0]||null}
-const vLabel=v=>v.name.replace(/^(Microsoft|Google|Apple)\s+/,"").replace(/\s*-\s*(Italian|English).*$/i,"").replace(/\bOnline\b\s*/,"").replace(/\s*\(Natural\)/i,"");
+const vLabel=v=>v.name.replace(/^(Microsoft|Apple)\s+/,"").replace(/\s*-\s*(Italian|English).*$/i,"").replace(/\bOnline\b\s*/,"").replace(/\s*\(Natural\)/i,"");
 const BRAND=()=>/Edg\//.test(navigator.userAgent)?"Microsoft (Edge)":/Chrome\//.test(navigator.userAgent)?"Google (Chrome)":/Safari\//.test(navigator.userAgent)?"Apple (Safari)":"il fornitore del browser";
 const UA=navigator.userAgent;
 const PLAT=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)?"ios":/Android/.test(UA)?"android":/Firefox\//.test(UA)?"firefox":"desk";
@@ -176,47 +176,51 @@ const MORE={
 function voiceBtnSync(){
   const b=$("#lrVoiceBtn");if(!b||!canSpeak)return;
   const l=VS.lang==="auto"?"it":VS.lang,v=voiceFor(l);
-  b.innerHTML=`🎙 Voce: <span class="vn">${v?esc(vLabel(v)):"—"}</span>${v&&!v.localService?" ☁":""}`;
+  b.innerHTML=`🎙 Voce: <span class="vn">${v?esc(vLabel(v)):"predefinita"}</span> <span class="vk">${!v?"":v.localService?"📱 locale":"☁ online"}</span>`;
   const h=$("#lrCloudHint");if(h){const c=anyCloud(),open=!$("#lrVoices").classList.contains("hide");
     h.classList.toggle("hide",open||VS.cloud||VS.seen);
-    $("#lrHintTxt").textContent=c?"✦ Su questo browser ci sono voci online, più naturali di quella in uso.":"🎙 Su questo dispositivo ci sono solo voci locali (niente voci online).";
-    $("#lrCloudGo").textContent=c?"Scopri e attiva":"Come avere una voce migliore"}
+    $("#lrHintTxt").textContent=c?"✦ Su questo browser ci sono anche voci ☁ online, più naturali.":"🎙 Su questo dispositivo ci sono solo voci locali (niente voci online).";
+    $("#lrCloudGo").textContent=c?"Scegli la voce":"Come avere una voce migliore"}
 }
-const voRow=(l,v,cur,off)=>`<label class="vo${cur&&v.name===cur.name?" on":""}${off?" off":""}"><input type="radio" name="vo_${l}" value="${esc(v.name)}"${cur&&v.name===cur.name?" checked":""}${off?" disabled":""}><span>${esc(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}<button type="button" class="chip" data-try="${l}" data-v="${esc(v.name)}" title="Ascolta una frase di prova">▶ prova</button></label>`;
+/* pannello voci: per ogni lingua l'elenco di TUTTE le voci, ognuna con l'etichetta 📱 locale o ☁ online.
+   Si sceglie toccando la voce. Scegliere una voce online la prima volta apre l'avviso privacy:
+   la voce si usa solo dopo «Usa questa voce». PEND = voce online in attesa di conferma. */
+let PEND=null;
+const voRow=(l,v,cur)=>{const on=cur&&v.name===cur.name,pend=PEND&&PEND.v===v.name;
+  return `<label class="vo${on?" on":""}${pend?" pend":""}"><input type="radio" name="vo_${l}" value="${esc(v.name)}"${on?" checked":""}><span>${esc(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}${v.localService?'<em class="lo" title="Funziona sul dispositivo: il testo non esce">📱 locale</em>':'<em class="cl" title="Il testo va al servizio vocale del browser">☁ online</em>'}<button type="button" class="chip" data-try="${l}" data-v="${esc(v.name)}" title="Ascolta una frase di prova">▶ prova</button></label>`};
 function voicesFill(){
   if(!canSpeak){$("#lrPlay").disabled=true;$("#lrPlay").title="Questo browser non sa leggere ad alta voce";$("#lrVoiceBtn").disabled=true;return}
   $("#lrLang").value=VS.lang;voiceBtnSync();
   const box=$("#lrVoices");if(box.classList.contains("hide"))return;
-  const all=Object.keys(LANGS).map(l=>({l,vs:voicesOf(l),cur:voiceFor(l)}));
-  const loc=all.map(({l,vs,cur})=>{const x=vs.filter(v=>v.localService);
-    return `<div class="vg"><b>${LANGS[l]}</b>`+(x.length?x.map(v=>voRow(l,v,cur,false)).join(""):`<p class="lrnote">Nessuna voce ${LANGS[l].toLowerCase()} sul dispositivo.</p>`)+"</div>"}).join("");
-  const cl=all.map(({l,vs,cur})=>{const x=vs.filter(v=>!v.localService);
-    return x.length?`<div class="vg"><b>${LANGS[l]}</b>`+x.map(v=>voRow(l,v,cur,!VS.cloud)).join("")+"</div>":""}).join("");
-  box.innerHTML=
-   `<section class="vsec cloud"><div class="vhead"><h4>☁ Voci online <small>${cl?"più naturali e fluide":"— non disponibili qui"}</small></h4>`+
-   `</div>`+
-   (cl?(VS.cloud
-      ?`<div class="vask ok"><p>✅ <b>Voci online attive.</b> Il testo letto con una voce ☁ va a ${BRAND()} per essere pronunciato.</p><div class="pf"><a href="#" data-priv>Informativa privacy</a><button type="button" class="btn" id="vOff">Spegni le voci online</button></div></div>`
-      :`<div class="vask"><button type="button" class="btn cool" id="vYes">☁ Attiva le voci online</button><p>Le voci online sono più naturali, ma il browser invia il testo che ascolti, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>, che lo trasforma in audio. PDF·MIX non riceve e non conserva quel testo; vale l’informativa del fornitore. Non usarle per documenti riservati (dati sanitari, contratti, documenti d’identità…). Puoi spegnerle quando vuoi. La frase di prova «▶ prova» si può ascoltare anche senza attivarle.</p><a href="#" data-priv>Informativa privacy</a></div>`)+cl
-    :`<p class="vnone"><b>Non disponibili su questo ${PLAT==="ios"?"iPhone/iPad":PLAT==="android"?"telefono Android":"browser"}.</b> ${MORE[PLAT]}</p><p class="lrnote"><a href="#" data-priv>Informativa privacy</a></p>`)+   `</section><section class="vsec dev"><h4>📱 Sul dispositivo <small>privato: il testo non esce dal tuo dispositivo</small></h4>${loc}</section><p class="lrnote">✦ naturale = voce di qualità alta, più fluida.</p>`;
+  const vs=Object.keys(LANGS).map(l=>({l,vs:voicesOf(l),cur:voiceFor(l)}));
+  const nL=vs.reduce((a,x)=>a+x.vs.filter(v=>v.localService).length,0),nC=vs.reduce((a,x)=>a+x.vs.filter(v=>!v.localService).length,0);
+  const ask=PEND?`<div class="vask" id="vAsk"><p><b>☁ «${esc(PEND.label)}» è una voce online.</b> Il testo che ascolti verrà inviato, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>. PDF·MIX non lo riceve né lo conserva. Evitala per documenti riservati. <a href="#" data-priv>Informativa privacy</a></p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Usa questa voce</button></div></div>`:"";
+  box.innerHTML=ask+
+   `<p class="vstat">Su questo browser: <b>${nL} ${nL===1?"voce locale":"voci locali"}</b> 📱 (il testo non esce dal dispositivo) e <b>${nC} ${nC===1?"voce online":"voci online"}</b> ☁ (il testo va a ${BRAND()}).${VS.cloud?' Voci online consentite. <button type="button" class="chip" id="vOff">Torna alle sole voci locali</button>':nC?" Tocca una voce per sceglierla.":""}</p>`+
+   vs.map(({l,vs,cur})=>`<div class="vg"><b>${LANGS[l]}</b>`+(vs.length?vs.map(v=>voRow(l,v,cur)).join(""):`<p class="lrnote">Nessuna voce ${LANGS[l].toLowerCase()} su questo browser.</p>`)+"</div>").join("")+
+   (nC?"":`<p class="vnone"><b>Niente voci online qui.</b> ${MORE[PLAT]}</p>`)+
+   `<p class="lrnote">✦ naturale = voce di qualità alta, più fluida. <a href="#" data-priv>Informativa privacy</a></p>`;
+  if(PEND)$("#vAsk").scrollIntoView({block:"nearest"});
 }
 function cloudSet(on){
   VS.cloud=on;
-  if(on)for(const l of Object.keys(LANGS)){const best=voicesOf(l)[0];const cur=voicesOf(l).find(v=>v.name===VS[l]);if(best&&(!cur||VQ(best)>VQ(cur)))VS[l]=best.name}
-  else for(const l of Object.keys(LANGS)){const cur=voicesOf(l).find(v=>v.name===VS[l]);if(cur&&!cur.localService)VS[l]=""}
-  vsSave();voicesFill();ttsRestart();toast(on?"☁ Voci online attive":"📱 Solo voci sul dispositivo");
+  if(!on)for(const l of Object.keys(LANGS)){const cur=voicesOf(l).find(v=>v.name===VS[l]);if(cur&&!cur.localService)VS[l]=""}
+  vsSave();voicesFill();ttsRestart();toast(on?"☁ Voce online attiva":"📱 Solo voci locali");
 }
 let VSIG="";
 if(canSpeak)speechSynthesis.addEventListener?.("voiceschanged",()=>{const g=speechSynthesis.getVoices().map(v=>v.name+(v.localService?1:0)).join("|");if(g===VSIG)return;VSIG=g;if(!LR().classList.contains("hide"))voicesFill()});
 const voicesToggle=open=>{const b=$("#lrVoices");if(!VS.seen){VS.seen=true;vsSave()}b.classList.toggle("hide",open===undefined?undefined:!open);$("#lrVoiceBtn").setAttribute("aria-expanded",String(!b.classList.contains("hide")));voicesFill()};
 $("#lrVoiceBtn").onclick=()=>voicesToggle();
-$("#lrCloudGo").onclick=()=>{voicesToggle(true);$("#lrVoices .cloud")?.scrollIntoView({block:"nearest"})};
-$("#lrVoices").addEventListener("change",e=>{const r=e.target;
-  if(r.name&&r.name.startsWith("vo_")){VS[r.name.slice(3)]=r.value;vsSave();voicesFill();ttsRestart()}});
+$("#lrCloudGo").onclick=()=>voicesToggle(true);
+$("#lrVoices").addEventListener("change",e=>{const r=e.target;if(!(r.name&&r.name.startsWith("vo_")))return;
+  const l=r.name.slice(3),v=voicesOf(l).find(x=>x.name===r.value);if(!v)return;
+  if(!v.localService&&!VS.cloud){PEND={l,v:v.name,label:vLabel(v)};voicesFill();return}
+  PEND=null;VS[l]=v.name;vsSave();voicesFill();ttsRestart();toast(`🎙 ${vLabel(v)} · ${v.localService?"📱 locale":"☁ online"}`)});
 $("#lrVoices").addEventListener("click",e=>{
   if(e.target.closest("[data-priv]")){e.preventDefault();window.openPrivacy&&window.openPrivacy();return}
-  if(e.target.id==="vYes"){cloudSet(true);return}
-  if(e.target.id==="vOff"){cloudSet(false);return}
+  if(e.target.id==="vYes"&&PEND){const p=PEND;PEND=null;VS[p.l]=p.v;cloudSet(true);return}
+  if(e.target.id==="vNo"){PEND=null;voicesFill();return}
+  if(e.target.id==="vOff"){PEND=null;cloudSet(false);return}
   const b=e.target.closest("[data-try]");if(!b)return;e.preventDefault();
   const v=speechSynthesis.getVoices().find(x=>x.name===b.dataset.v);speechSynthesis.cancel();TTS.u=null;
   const u=new SpeechSynthesisUtterance(b.dataset.try==="en"?"Hello! This is how I read your documents.":"Ciao! Così leggo i tuoi documenti.");if(v){try{u.voice=v;u.lang=v.lang}catch(err){}}u.rate=+$("#lrRate").value||1;speechSynthesis.speak(u);if(TTS.on){TTS.on=false;$("#lrPlay").textContent="▶ Continua";ttsMark()}});
