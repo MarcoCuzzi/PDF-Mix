@@ -1015,6 +1015,7 @@ $("#shX").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.targe
 /* «Altro»: prende da sola gli strumenti della barra segnati con data-tool, così un pulsante nuovo compare anche qui */
 function moreSheet(){
   const items=[...document.querySelectorAll("#bar [data-tool]")].filter(b=>!b.classList.contains("hide")).map(b=>{const t=b.textContent.trim(),sp=t.indexOf(" ");return{i:sp>0?t.slice(0,sp):"•",t:sp>0?t.slice(sp+1):t,go:()=>b.click(),hot:b.id==="clear"}});
+  if(!$("#instRow").classList.contains("hide"))items.push({i:"📲",t:"Installa come app",go:install});
   items.push({i:"⚙",t:"Impostazioni",go:()=>$("#gear").click()});
   openSheet("Altro",items);
 }
@@ -1040,6 +1041,26 @@ function pageSheet(id){
 $("#dkSel").onclick=()=>$("#selbtn").click();
 $("#dkMore").onclick=moreSheet;
 $("#dkMerge").onclick=()=>$("#merge").click();
+/* ---- app installabile (PWA) ---- */
+const INST={ev:null};
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function instUi(){
+  const can=!standalone()&&location.protocol.startsWith("http")&&(INST.ev||isIOS());
+  $("#instRow").classList.toggle("hide",!can);
+  if(isIOS()&&!INST.ev){$("#instBtn").textContent="Come fare";}
+}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();INST.ev=e;instUi()});
+window.addEventListener("appinstalled",()=>{INST.ev=null;instUi();toast("📲 PDF·MIX installata ✦")});
+async function install(){
+  if(INST.ev){const e=INST.ev;INST.ev=null;e.prompt();try{await e.userChoice}catch(err){}instUi();return}
+  if(isIOS())openSheet("Installa su iPhone o iPad",[{i:"1",t:"Tocca Condividi ⬆ in Safari",go:()=>{}},{i:"2",t:"Scegli «Aggiungi alla schermata Home»",go:()=>{}},{i:"3",t:"Conferma con «Aggiungi»",go:()=>{}}]);
+}
+$("#instBtn").onclick=install;
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+/* aperta dal sistema con «Apri con PDF·MIX» (app installata sul computer) */
+if("launchQueue" in window){try{launchQueue.setConsumer(async p=>{if(!p.files||!p.files.length)return;const fl=[];for(const h of p.files){try{fl.push(await h.getFile())}catch(e){}}if(fl.length)addGuard(fl)})}catch(e){}}
+instUi();
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}

@@ -53,6 +53,8 @@ llms.txt            istruzioni per gli agenti IA
 lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)
 fonts/              font Caveat e Space Mono (woff2) e relative licenze OFL
 _headers            cache lunga su Cloudflare Pages per librerie e font
+manifest.webmanifest e sw.js   app installabile (PWA) e funzionamento senza internet
+icons/              icone dell'app e del browser
 ```
 
 Per migliorare solo il telefono o solo il computer basta toccare il suo file CSS.

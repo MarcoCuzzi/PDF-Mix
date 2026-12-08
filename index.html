@@ -4,8 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Regole di sicurezza: la pagina può usare solo i propri file e non può contattare altri siti, nemmeno se un PDF malevolo riuscisse a eseguire codice. Valgono anche aprendo index.html dal disco. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>PDF·MIX — unisci e ritocca i tuoi PDF</title>
+<!-- installabile come app (vedi manifest.webmanifest e sw.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f4ecd8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131a2b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDF·MIX">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="fonts/caveat-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/spacemono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/spacemono-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -70,6 +81,7 @@
 <input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple class="hide">
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
+<div class="opt hide" id="instRow"><span><b>📲 Installa come app</b><small id="instTxt">PDF·MIX sul telefono o sul computer come un’app: icona sua, finestra sua, funziona anche senza internet.</small></span><button class="btn cool" id="instBtn">Installa</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
 <label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Attiva di base: se la pagina si chiude o si ricarica, riprendi da dove eri rimasto. I file restano solo nel browser di questo dispositivo e si cancellano da soli dopo 7 giorni dall’ultima modifica, quando svuoti il lavoro o con la modalità anonima 🕶 (in alto). Su un computer non tuo usa la modalità anonima, oppure una finestra in incognito del browser.</small></span><input type="checkbox" id="asOn" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>

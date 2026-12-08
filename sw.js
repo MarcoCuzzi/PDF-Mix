@@ -1,0 +1,33 @@
+/* PDF·MIX — service worker: rende l'app installabile e utilizzabile senza internet.
+   Strategia:
+   - librerie, font e icone (nomi con versione, non cambiano): prima la copia salvata;
+   - pagina, stile e codice dell'app: prima la rete (così si ha sempre l'ultima versione),
+     la copia salvata solo se si è senza connessione.
+   Non serve cambiare numeri di versione a ogni aggiornamento. Nessun PDF passa di qui:
+   i file dell'utente non vengono mai salvati nella cache. */
+const CACHE="pdfmix-app";
+const CORE=["./","index.html","manifest.webmanifest","css/style.css","css/phone.css","css/desktop.css",
+  "js/early.js","js/app.js","js/agent.js","lib/pdf-lib.min.js","lib/pdf-3.11.174.min.js","lib/pdf.worker-3.11.174.min.js",
+  "fonts/caveat-600.woff2","fonts/caveat-700.woff2","fonts/spacemono-400.woff2","fonts/spacemono-700.woff2",
+  "icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","icons/favicon.svg","llms.txt"];
+const STATIC=/\/(lib|fonts|icons)\//;
+
+self.addEventListener("install",e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
+});
+self.addEventListener("activate",e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener("fetch",e=>{
+  const r=e.request,u=new URL(r.url);
+  if(r.method!=="GET"||u.origin!==location.origin)return;
+  if(STATIC.test(u.pathname)){
+    e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return res})));
+    return;
+  }
+  const key=r.mode==="navigate"?"index.html":r;
+  e.respondWith(fetch(r).then(res=>{
+    if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(key,cp))}
+    return res;
+  }).catch(()=>caches.match(key,{ignoreSearch:true}).then(hit=>hit||caches.match("index.html"))));
+});
