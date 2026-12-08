@@ -1100,10 +1100,21 @@ const closePr=()=>$("#pr").classList.add("hide");
 const PRIV={titolare:"Marco Cuzzi",email:""};
 const privFill=()=>{document.querySelectorAll("[data-priv-tit]").forEach(x=>x.textContent=PRIV.titolare||"[nome del titolare]");document.querySelectorAll("[data-priv-mail]").forEach(x=>{x.textContent="";if(PRIV.email){const a=document.createElement("a");a.href="mailto:"+PRIV.email;a.textContent=PRIV.email;x.append(a)}else x.textContent="e-mail presto disponibile"})};
 window.openPrivacy=()=>{privFill();$("#pr").classList.remove("hide");$("#prOk").focus()};
-/* avviso privacy al primo accesso: informativa breve, si chiude con «Ho capito» e non torna */
-const PBN="pdfmix_privacy_ok";
-const pbnClose=()=>{$("#pbn").classList.add("hide");try{localStorage.setItem(PBN,"1")}catch(e){}};
-try{if(localStorage.getItem(PBN)!=="1")$("#pbn").classList.remove("hide")}catch(e){$("#pbn").classList.remove("hide")}
+/* avviso privacy: compare alla prima visita e di nuovo quando cambia la versione dell'app o dell'informativa.
+   AD OGNI PUBBLICAZIONE SUL SITO PRINCIPALE aggiornare APP_VER (e APP_NEWS);
+   quando cambia il testo dell'informativa aggiornare anche PRIV_VER (data mostrata nell'informativa). */
+const APP_VER="2026-12-08",APP_NEWS="📖 Leggi con voci locali e online, avviso e informativa privacy, termini d’uso.";
+const PRIV_VER="2026-12-08";
+const PBN="pdfmix_notice";
+const itDate=d=>{try{return new Date(d+"T12:00:00").toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})}catch(e){return d}};
+document.querySelectorAll("[data-priv-date]").forEach(x=>x.textContent=itDate(PRIV_VER));
+const pbnClose=()=>{$("#pbn").classList.add("hide");try{localStorage.setItem(PBN,APP_VER+"|"+PRIV_VER)}catch(e){}};
+{let seen=null;try{seen=localStorage.getItem(PBN)}catch(e){}
+  const [sa,sp]=(seen||"").split("|"),h=$("#pbnHead");
+  if(!seen){h.textContent=""}
+  else if(sp!==PRIV_VER){h.textContent=`🆕 Informativa privacy aggiornata (${itDate(PRIV_VER)}). `}
+  else if(sa!==APP_VER){h.textContent=`✨ PDF·MIX è stato aggiornato: ${APP_NEWS} `}
+  if(seen!==APP_VER+"|"+PRIV_VER){h.classList.toggle("hide",!h.textContent);$("#pbn").classList.remove("hide")}}
 $("#pbnOk").onclick=pbnClose;document.querySelectorAll("[data-open-priv]").forEach(a=>a.onclick=e=>{e.preventDefault();window.openPrivacy()});$("#pbnInfo").onclick=()=>{pbnClose();window.openPrivacy()};
 $("#privBtn").onclick=window.openPrivacy;$("#prx").onclick=closePr;$("#prOk").onclick=closePr;$("#pr").onclick=e=>{if(e.target===$("#pr"))closePr()};
 $("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#asOn").checked=AS.on;$("#st").classList.remove("hide")};

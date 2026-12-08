@@ -285,3 +285,5 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 .legal b{color:var(--ink)}
 .legal a{color:inherit}
 .prwarn{border-left:4px solid var(--hot);padding-left:10px}
+.pbnhead{display:block;margin-bottom:4px;color:var(--hot)}
+.pbnhead.hide{display:none}
