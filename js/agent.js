@@ -64,7 +64,7 @@ const T=[
  inputSchema:{type:"object",properties:{order:{type:"array",items:{type:"integer",minimum:1}}},required:["order"]},
  execute:async({order})=>{try{needPages();const n=pages.length;if(!Array.isArray(order)||order.length!==n)throw new Error(`servono esattamente ${n} posizioni`);
   const idx=order.map(v=>pos(v));if(new Set(idx).size!==n)throw new Error("ogni posizione deve comparire una sola volta");
-  return run(`Riordina tutte le ${n} pagine: ${order.join(", ")}`,()=>{commit();pages=idx.map(i=>pages[i]);render()},"Nuovo ordine applicato.")}catch(e){return fail(e.message)}}},
+  return run(`Riordina tutte le ${n} pagine: ${order.join(", ")}`,()=>{commit();MOVED=new Set(idx.filter((v,k)=>v!==k).map(i=>pages[i].id));pages=idx.map(i=>pages[i]);render()},"Nuovo ordine applicato.")}catch(e){return fail(e.message)}}},
 
 {name:"rotate_pages",
  description:"Rotate one or more pages. direction: 'right' (90° clockwise), 'left' (90° counter-clockwise) or '180'.",

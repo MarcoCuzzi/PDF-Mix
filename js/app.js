@@ -137,14 +137,43 @@ function render(){
   $("#undo").classList.toggle("pulse",hintUndo&&hist.length>0);$("#drop [data-pick]").classList.toggle("pulse",!hintUndo);
   $("#grpbtn").classList.toggle("pulse",pages.length>30&&!rowDef&&!grpSeen);
   fit();
-  const gr=$("#grid"),sc=[...gr.querySelectorAll(".car")].map(c=>c.scrollLeft);
+  const gr=$("#grid"),sc=[...gr.querySelectorAll(".car")].map(c=>c.scrollLeft),fl=flipBefore(gr);
   if(rowDef){
     let at=0;gr.className="rows";
     gr.innerHTML=sizes.map((n,r)=>{const h=`<section class="row" data-r="${r}"><div class="rh"><b>Riga ${r+1}</b><span>pag. ${at+1}–${at+n}</span><span class="sp"></span><button class="chip st" data-rs="-1" aria-label="Meno pagine in questa riga"${n<2?" disabled":""}>−</button><b class="rc">${n}</b><button class="chip st" data-rs="1" aria-label="Più pagine in questa riga"${r>=sizes.length-1?" disabled":""}>+</button></div><div class="car">${pages.slice(at,at+n).map((p,k)=>card(p,at+k)).join("")}</div></section>`;at+=n;return h}).join("");
     gr.querySelectorAll(".car").forEach((c,k)=>{c.scrollLeft=sc[k]||0});
   }else{gr.className="";gr.innerHTML=pages.map(card).join("")}
-  selSync();
+  selSync();flipAfter(gr,fl);
   $("#hint").textContent=isPhone()?(rowDef?"Scorri ogni riga di lato. Tocca una pagina per le azioni, tienila premuta per spostarla.":"Tocca una pagina per ruotarla, duplicarla, spostarla… Tienila premuta per trascinarla. ↶ rimedia a tutto."):rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. "+(TOUCH?"Tieni premuta una pagina e trascinala per riordinare.":"Trascina per riordinare."):(TOUCH?"Tieni premuta una pagina e trascinala per cambiare l’ordine":"Trascina le pagine per cambiare l’ordine")+" (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
+}
+/* ---- animazione degli spostamenti: ogni pagina scivola dal vecchio al nuovo posto;
+   quella spostata si illumina e mostra «1 → 5» per un paio di secondi ---- */
+let MOVED=null,lastOrder=new Map();
+function flipBefore(gr){
+  const r=new Map();if(matchMedia("(prefers-reduced-motion:reduce)").matches)return r;
+  gr.querySelectorAll(".pg[data-id]").forEach(c=>{const b=c.getBoundingClientRect();if(b.bottom>-200&&b.top<innerHeight+200)r.set(+c.dataset.id,b)});
+  return r;
+}
+function flipAfter(gr,before){
+  const prev=lastOrder,mv=MOVED;MOVED=null;
+  lastOrder=new Map(pages.map((p,i)=>[p.id,i]));
+  if(!before.size)return;
+  let n=0;
+  gr.querySelectorAll(".pg[data-id]").forEach(c=>{
+    const id=+c.dataset.id,a=before.get(id);if(!a)return;
+    const b=c.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+    const big=mv&&mv.has(id);
+    if(Math.abs(dx)>1||Math.abs(dy)>1){
+      if(++n>80&&!big)return;
+      try{c.animate([{transform:`translate(${dx}px,${dy}px)`+(big?" scale(1.06)":""),zIndex:big?5:1},{transform:"none",zIndex:big?5:1}],{duration:big?480:320,easing:"cubic-bezier(.2,.8,.2,1)"})}catch(e){}
+    }
+    if(big&&prev.has(id)&&prev.get(id)!==lastOrder.get(id)){
+      c.classList.add("moved");
+      {const r=c.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-(isPhone()?110:0))setTimeout(()=>c.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}),120)}
+      const t=document.createElement("span");t.className="mvk";t.textContent=`${prev.get(id)+1} → ${lastOrder.get(id)+1}`;c.append(t);
+      setTimeout(()=>{c.classList.remove("moved");t.remove()},2200);
+    }
+  });
 }
 function commit(){hist.push({p:pages.slice(),r:sizes.slice()});if(hist.length>60)hist.shift();fut=[];hintUndo=false}
 function rowOf(i){let a=0;for(let r=0;r<sizes.length;r++){a+=sizes[r];if(i<a)return r}return -1}
@@ -163,7 +192,7 @@ function resize(r,d){
 function flick(s){const b=$(s);b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")}
 function undo(){if(!hist.length)return;hintUndo=false;fut.push({p:pages.slice(),r:sizes.slice()});{const h=hist.pop();pages=h.p;sizes=h.r}flick("#undo");toast("↶ Annullato");render()}
 function redo(){if(!fut.length)return;hintUndo=false;hist.push({p:pages.slice(),r:sizes.slice()});{const h=fut.pop();pages=h.p;sizes=h.r}flick("#redo");toast("↷ Ripristinato");render()}
-function move(i,j){if(j<0||j>=pages.length||i===j)return;const ra=rowDef?rowOf(i):-1,rb=rowDef?rowOf(j):-1;commit();const[p]=pages.splice(i,1);pages.splice(j,0,p);if(ra>=0&&rb>=0&&ra!==rb){sizes[ra]--;sizes[rb]++}render()}
+function move(i,j){if(j<0||j>=pages.length||i===j)return;MOVED=new Set([pages[i].id]);const ra=rowDef?rowOf(i):-1,rb=rowDef?rowOf(j):-1;commit();const[p]=pages.splice(i,1);pages.splice(j,0,p);if(ra>=0&&rb>=0&&ra!==rb){sizes[ra]--;sizes[rb]++}render()}
 
 function act(id,a){
   const i=pages.findIndex(p=>p.id===id),p=pages[i];if(!p)return;
@@ -229,7 +258,7 @@ function doBulk(a){
   if(a==="cw"||a==="ccw"){const d=a==="cw"?90:270;pages=pages.map(p=>ids.has(p.id)?{...p,rot:(p.rot+d)%360}:p)}
   else if(a==="del"){pages=pages.filter(p=>!ids.has(p.id));SEL.clear();hintUndo=true}
   else if(a==="dup"){const out=[];for(const p of pages){out.push(p);if(ids.has(p.id))out.push({...p,id:++uid})}pages=out}
-  else if(a==="first"||a==="last"){const s=pages.filter(p=>ids.has(p.id)),o=pages.filter(p=>!ids.has(p.id));pages=a==="first"?[...s,...o]:[...o,...s]}
+  else if(a==="first"||a==="last"){MOVED=new Set(ids);const s=pages.filter(p=>ids.has(p.id)),o=pages.filter(p=>!ids.has(p.id));pages=a==="first"?[...s,...o]:[...o,...s]}
   render();
   const m=n===1?"1 pagina":n+" pagine";
   toast({cw:`↻ Ruotate ${m}`,ccw:`↺ Ruotate ${m}`,dup:`⧉ Duplicate ${m}`,first:`⇤ ${m} all’inizio`,last:`⇥ ${m} in fondo`,del:`✕ Eliminate ${m}. ↶ Indietro per recuperarle`}[a]);
