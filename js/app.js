@@ -273,7 +273,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pw,#sheet,#lr,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pw,#pr,#sheet,#lr,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -1094,13 +1094,17 @@ $("#cfok").onclick=()=>{const f=cfFn;closeCf();if(f)f()};
 $("#cfno").onclick=closeCf;
 $("#cf").onclick=e=>{if(e.target===$("#cf"))closeCf()};
 const closeSt=()=>$("#st").classList.add("hide");
+/* informativa privacy: dalle impostazioni e dal pannello delle voci */
+const closePr=()=>$("#pr").classList.add("hide");
+window.openPrivacy=()=>{$("#pr").classList.remove("hide");$("#prOk").focus()};
+$("#privBtn").onclick=window.openPrivacy;$("#prx").onclick=closePr;$("#prOk").onclick=closePr;$("#pr").onclick=e=>{if(e.target===$("#pr"))closePr()};
 $("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#asOn").checked=AS.on;$("#st").classList.remove("hide")};
 $("#stx").onclick=closeSt;
 $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#lr"))PdfReader.close();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pr"))closePr();else if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#lr"))PdfReader.close();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 /* la forma dell'ingranaggio è già scritta in index.html, così appare subito */
 
 /* ---- filigrana ---- */

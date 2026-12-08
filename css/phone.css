@@ -55,4 +55,6 @@ html.has-pages .wrap{padding-bottom:110px}
 .pg{contain:layout style}
 .lrbox{height:92vh}
 .lrbar select{max-width:120px}
+#lrVoices{max-height:42vh}
+#lrVoiceBtn{max-width:180px}
 #lrText{font-size:17px;padding:12px}

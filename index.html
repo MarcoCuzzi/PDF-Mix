@@ -83,6 +83,7 @@
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <div id="st" class="ov hide" role="dialog" aria-modal="true" aria-label="Impostazioni"><div class="box sk"><div class="ph"><b style="font-size:20px">⚙ Impostazioni</b><button class="btn" id="stx" aria-label="Chiudi">✕</button></div>
 <div class="opt" id="instRow"><span><b>📲 Installa come app</b><small id="instTxt">PDF·MIX sul telefono o sul computer come un’app: icona sua, finestra sua, funziona anche senza internet.</small></span><button class="btn cool" id="instBtn">Installa</button></div>
+<div class="opt"><span><b>🔒 Privacy</b><small>Cosa succede ai tuoi file e ai tuoi testi: in breve, restano sul tuo dispositivo.</small></span><button class="btn" id="privBtn">Leggi</button></div>
 <label class="opt"><span><b>Modalità insicuro</b><small>Prima di ogni azione mostra un riepilogo e chiede conferma.</small></span><input type="checkbox" id="optU" class="sw"></label>
 <label class="opt"><span><b>Ricorda il lavoro su questo dispositivo</b><small>Attiva di base: se la pagina si chiude o si ricarica, riprendi da dove eri rimasto. I file restano solo nel browser di questo dispositivo e si cancellano da soli dopo 7 giorni dall’ultima modifica, quando svuoti il lavoro o con la modalità anonima 🕶 (in alto). Su un computer non tuo usa la modalità anonima, oppure una finestra in incognito del browser.</small></span><input type="checkbox" id="asOn" class="sw"></label>
 <label class="opt"><span><b>Animazioni dei tasti</b><small>La leggera pulsazione sui tasti più probabili.</small></span><input type="checkbox" id="optA" class="sw"></label>
@@ -184,6 +185,19 @@
 <small style="color:var(--soft);font-size:11px;display:block">La password resta solo in questa pagina e non viene salvata. Il PDF finale non avrà password: le pagine di questo file diventano immagini.</small>
 <div class="pf"><button class="btn" id="pwno" type="button">Non aggiungere questo file</button></div>
 </div></div>
+<div id="pr" class="ov hide" style="z-index:40" role="dialog" aria-modal="true" aria-labelledby="prt"><div class="box sk prbox">
+<div class="ph"><b id="prt" style="font-size:20px">🔒 Informativa privacy</b><button class="btn" id="prx" aria-label="Chiudi">✕</button></div>
+<div class="prtext">
+<p><b>In breve:</b> PDF·MIX lavora dentro il tuo browser. I tuoi PDF e le immagini non vengono caricati su nessun server: non abbiamo un server che li riceve.</p>
+<h4>📄 I tuoi file</h4><p>Si aprono, si modificano e si uniscono sul tuo dispositivo. Il PDF finale viene creato sul dispositivo e scaricato da te.</p>
+<h4>💾 Salvataggio del lavoro</h4><p>Se è attivo «Ricorda il lavoro», i file e l’ordine delle pagine restano nel browser di questo dispositivo (IndexedDB). Si cancellano da soli dopo 7 giorni dall’ultima modifica, quando svuoti il lavoro o con la modalità anonima 🕶, che non salva nulla. Le impostazioni (tema, voce, velocità…) restano nella memoria del browser.</p>
+<h4>🔍 Riconoscimento del testo (OCR)</h4><p>Per le scansioni, il motore di riconoscimento e i dati della lingua si scaricano una volta dal sito di PDF·MIX, solo dopo il tuo consenso. Il riconoscimento avviene sul dispositivo: le immagini delle pagine non escono.</p>
+<h4>🎙 Lettura ad alta voce</h4><p><b>📱 Voci sul dispositivo</b> (scelta di base): il testo non esce dal dispositivo.</p><p><b>☁ Voci online</b> (solo se le attivi in 📖 Leggi → 🎙 Voce): il browser invia il testo che ascolti, un paragrafo alla volta, al servizio vocale del suo fornitore (Microsoft per Edge, Google per Chrome, Apple per Safari), che lo trasforma in audio. PDF·MIX non riceve e non conserva quel testo; per il suo trattamento vale l’informativa del fornitore del browser. Sconsigliate per documenti riservati. Le spegni con lo stesso interruttore.</p>
+<h4>🤖 Assistenti IA</h4><p>Gli strumenti per gli assistenti IA nel browser possono riordinare, ruotare o unire le pagine, ma non restituiscono mai il contenuto dei tuoi documenti.</p>
+<h4>🌐 Il sito</h4><p>Niente cookie, niente statistiche, niente pubblicità, nessun servizio esterno caricato dalla pagina. Il sito è ospitato su Cloudflare Pages: come ogni servizio di hosting, Cloudflare tratta i dati tecnici della connessione (per esempio l’indirizzo IP) per consegnare le pagine.</p>
+</div>
+<div class="pf"><button class="btn cool" id="prOk">Ho capito</button></div>
+</div></div>
 <div id="asr" class="ov hide" style="z-index:31" role="dialog" aria-modal="true" aria-labelledby="asrt"><div class="box sk">
 <div class="ph"><b id="asrt" style="font-size:20px">📂 Riprendi il lavoro?</b></div>
 <p id="asrmsg"></p>
@@ -194,6 +208,7 @@
 <div class="lrbar"><button class="btn cool" id="lrPlay">▶ Ascolta</button><button class="btn" id="lrStop" aria-label="Ferma la lettura">⏹</button>
 <label>Velocità <select id="lrRate"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select></label>
 <label>Lingua <select id="lrLang"><option value="auto">Automatica</option><option value="it">Italiano</option><option value="en">English</option></select></label><button class="btn" id="lrVoiceBtn" aria-expanded="false">🎙 Voci</button><span class="sp"></span><button class="btn" id="lrCopy">⧉ Copia</button></div>
+<div id="lrCloudHint" class="lrhint hide">✦ Su questo browser ci sono voci online più naturali. <button type="button" class="btn" id="lrCloudGo">Scopri e attiva</button></div>
 <div id="lrVoices" class="hide"></div>
 <div id="lrProg" aria-live="polite"></div>
 <div id="lrText" tabindex="0" aria-label="Testo delle pagine"></div>

@@ -235,7 +235,7 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 #lrText .s.now{background:var(--sun);color:#1d2a44;box-shadow:0 0 0 2px var(--sun)}
 .lrnote{color:var(--soft);font-style:italic;font-size:15px}
 .lrfoot{color:var(--soft);font-size:11px;text-align:center}
-#lrVoices{max-height:38vh;overflow:auto;border:2px dashed var(--soft);border-radius:8px;padding:10px;display:grid;gap:10px}
+#lrVoices{max-height:48vh;overflow:auto;border:2px dashed var(--soft);border-radius:8px;padding:10px;display:grid;gap:10px}
 #lrVoices .vg{display:grid;gap:4px}
 #lrVoices .vo{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 6px;border-radius:6px;cursor:pointer}
 #lrVoices .vo.on{background:rgba(31,174,159,.15)}
@@ -244,3 +244,22 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 #lrVoices em.cl{color:var(--hot)}
 #lrVoices .chip{padding:3px 8px;font-size:11px}
 #lrVoices .lrnote{font-size:12px;margin:0}
+#lrVoiceBtn{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lrVoiceBtn .vn{font-weight:400}
+.lrhint{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;font-weight:700;padding:6px 10px;border:2px solid var(--cool,#1fae9f);border-radius:8px;background:rgba(31,174,159,.1)}
+.lrhint .btn{padding:4px 10px;font-size:12px}
+#lrVoices .vsec{display:grid;gap:8px}
+#lrVoices .vsec h4{margin:0;font-size:14px}
+#lrVoices .vsec h4 small{font-weight:400;color:var(--soft);margin-left:4px}
+#lrVoices .vsec.dev{border-top:2px dashed var(--soft);padding-top:10px}
+#lrVoices .vsec.cloud h4{color:var(--cool)}
+#lrVoices .vhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#lrVoices .vsw{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer}
+#lrVoices .vo.off{opacity:.55;cursor:default}
+#lrVoices .vask{border:2px solid var(--hot);border-radius:8px;padding:10px;font-size:13px;background:var(--paper)}
+#lrVoices .vask p{margin:6px 0}
+#lrVoices .lrnote a,.prtext a{color:inherit}
+.prbox{width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column}
+.prtext{overflow:auto;font-size:14px;line-height:1.45}
+.prtext h4{margin:14px 0 4px;font-size:15px}
+.prtext p{margin:4px 0}
