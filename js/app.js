@@ -1096,7 +1096,15 @@ $("#cf").onclick=e=>{if(e.target===$("#cf"))closeCf()};
 const closeSt=()=>$("#st").classList.add("hide");
 /* informativa privacy: dalle impostazioni e dal pannello delle voci */
 const closePr=()=>$("#pr").classList.add("hide");
-window.openPrivacy=()=>{$("#pr").classList.remove("hide");$("#prOk").focus()};
+/* Titolare del trattamento: da completare con nome e contatto reali (obbligatori per l'art. 13 GDPR) */
+const PRIV={titolare:"",email:""};
+const privFill=()=>{document.querySelectorAll("[data-priv-tit]").forEach(x=>x.textContent=PRIV.titolare||"[nome del titolare da completare]");document.querySelectorAll("[data-priv-mail]").forEach(x=>{x.textContent="";if(PRIV.email){const a=document.createElement("a");a.href="mailto:"+PRIV.email;a.textContent=PRIV.email;x.append(a)}else x.textContent="[e-mail da completare]"})};
+window.openPrivacy=()=>{privFill();$("#pr").classList.remove("hide");$("#prOk").focus()};
+/* avviso privacy al primo accesso: informativa breve, si chiude con «Ho capito» e non torna */
+const PBN="pdfmix_privacy_ok";
+const pbnClose=()=>{$("#pbn").classList.add("hide");try{localStorage.setItem(PBN,"1")}catch(e){}};
+try{if(localStorage.getItem(PBN)!=="1")$("#pbn").classList.remove("hide")}catch(e){$("#pbn").classList.remove("hide")}
+$("#pbnOk").onclick=pbnClose;$("#pbnInfo").onclick=()=>{pbnClose();window.openPrivacy()};
 $("#privBtn").onclick=window.openPrivacy;$("#prx").onclick=closePr;$("#prOk").onclick=closePr;$("#pr").onclick=e=>{if(e.target===$("#pr"))closePr()};
 $("#gear").onclick=()=>{applyS();syncWm();syncTx();syncIm();syncMd();$("#asOn").checked=AS.on;$("#st").classList.remove("hide")};
 $("#stx").onclick=closeSt;
