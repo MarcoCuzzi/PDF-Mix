@@ -194,9 +194,10 @@ function voicesFill(){
     return x.length?`<div class="vg"><b>${LANGS[l]}</b>`+x.map(v=>voRow(l,v,cur,!VS.cloud)).join("")+"</div>":""}).join("");
   box.innerHTML=
    `<section class="vsec cloud"><div class="vhead"><h4>☁ Voci online <small>${cl?"più naturali e fluide":"— non disponibili qui"}</small></h4>`+
-   (cl?`<label class="vsw"><span>${VS.cloud?"Attive":"Spente"}</span><input type="checkbox" id="vCloud" class="sw"${VS.cloud?" checked":""} aria-label="Usa le voci online"></label>`:"")+`</div>`+
-   (cl?`<div id="vAsk" class="vask hide"><b>Prima di attivarle</b><p>Con una voce online il browser invia il testo che stai ascoltando, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>, che lo trasforma in audio. PDF·MIX non riceve e non conserva quel testo, ma non controlla cosa ne fa il fornitore: vale la sua informativa sulla privacy. Non usarle per documenti riservati (dati sanitari, contratti, documenti d’identità…). Puoi spegnerle quando vuoi.</p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Ho capito, attiva</button></div></div>`+
-     `<p class="lrnote">${VS.cloud?`Attive: il testo letto con una voce ☁ va a ${BRAND()}.`:`Spente: puoi ascoltare la frase di prova (solo quella viene inviata) e poi attivarle.`} <a href="#" data-priv>Informativa privacy</a></p>${cl}`
+   `</div>`+
+   (cl?(VS.cloud
+      ?`<div class="vask ok"><p>✅ <b>Voci online attive.</b> Il testo letto con una voce ☁ va a ${BRAND()} per essere pronunciato.</p><div class="pf"><a href="#" data-priv>Informativa privacy</a><button type="button" class="btn" id="vOff">Spegni le voci online</button></div></div>`
+      :`<div class="vask"><button type="button" class="btn cool" id="vYes">☁ Attiva le voci online</button><p>Le voci online sono più naturali, ma il browser invia il testo che ascolti, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>, che lo trasforma in audio. PDF·MIX non riceve e non conserva quel testo; vale l’informativa del fornitore. Non usarle per documenti riservati (dati sanitari, contratti, documenti d’identità…). Puoi spegnerle quando vuoi. La frase di prova «▶ prova» si può ascoltare anche senza attivarle.</p><a href="#" data-priv>Informativa privacy</a></div>`)+cl
     :`<p class="vnone"><b>Non disponibili su questo ${PLAT==="ios"?"iPhone/iPad":PLAT==="android"?"telefono Android":"browser"}.</b> ${MORE[PLAT]}</p><p class="lrnote"><a href="#" data-priv>Informativa privacy</a></p>`)+   `</section><section class="vsec dev"><h4>📱 Sul dispositivo <small>privato: il testo non esce dal tuo dispositivo</small></h4>${loc}</section><p class="lrnote">✦ naturale = voce di qualità alta, più fluida.</p>`;
 }
 function cloudSet(on){
@@ -205,17 +206,17 @@ function cloudSet(on){
   else for(const l of Object.keys(LANGS)){const cur=voicesOf(l).find(v=>v.name===VS[l]);if(cur&&!cur.localService)VS[l]=""}
   vsSave();voicesFill();ttsRestart();toast(on?"☁ Voci online attive":"📱 Solo voci sul dispositivo");
 }
-if(canSpeak)speechSynthesis.addEventListener?.("voiceschanged",()=>{if(!LR().classList.contains("hide"))voicesFill()});
+let VSIG="";
+if(canSpeak)speechSynthesis.addEventListener?.("voiceschanged",()=>{const g=speechSynthesis.getVoices().map(v=>v.name+(v.localService?1:0)).join("|");if(g===VSIG)return;VSIG=g;if(!LR().classList.contains("hide"))voicesFill()});
 const voicesToggle=open=>{const b=$("#lrVoices");if(!VS.seen){VS.seen=true;vsSave()}b.classList.toggle("hide",open===undefined?undefined:!open);$("#lrVoiceBtn").setAttribute("aria-expanded",String(!b.classList.contains("hide")));voicesFill()};
 $("#lrVoiceBtn").onclick=()=>voicesToggle();
 $("#lrCloudGo").onclick=()=>{voicesToggle(true);$("#lrVoices .cloud")?.scrollIntoView({block:"nearest"})};
 $("#lrVoices").addEventListener("change",e=>{const r=e.target;
-  if(r.id==="vCloud"){if(r.checked){r.checked=false;$("#vAsk").classList.remove("hide");$("#vAsk").scrollIntoView({block:"nearest"});$("#vYes").focus({preventScroll:true})}else cloudSet(false);return}
   if(r.name&&r.name.startsWith("vo_")){VS[r.name.slice(3)]=r.value;vsSave();voicesFill();ttsRestart()}});
 $("#lrVoices").addEventListener("click",e=>{
   if(e.target.closest("[data-priv]")){e.preventDefault();window.openPrivacy&&window.openPrivacy();return}
   if(e.target.id==="vYes"){cloudSet(true);return}
-  if(e.target.id==="vNo"){$("#vAsk").classList.add("hide");return}
+  if(e.target.id==="vOff"){cloudSet(false);return}
   const b=e.target.closest("[data-try]");if(!b)return;e.preventDefault();
   const v=speechSynthesis.getVoices().find(x=>x.name===b.dataset.v);speechSynthesis.cancel();TTS.u=null;
   const u=new SpeechSynthesisUtterance(b.dataset.try==="en"?"Hello! This is how I read your documents.":"Ciao! Così leggo i tuoi documenti.");if(v){try{u.voice=v;u.lang=v.lang}catch(err){}}u.rate=+$("#lrRate").value||1;speechSynthesis.speak(u);if(TTS.on){TTS.on=false;$("#lrPlay").textContent="▶ Continua";ttsMark()}});
