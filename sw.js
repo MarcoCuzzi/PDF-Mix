@@ -7,10 +7,10 @@
    i file dell'utente non vengono mai salvati nella cache. */
 const CACHE="pdfmix-app";
 const CORE=["./","index.html","manifest.webmanifest","css/style.css","css/phone.css","css/desktop.css",
-  "js/early.js","js/app.js","js/agent.js","lib/pdf-lib.min.js","lib/pdf-3.11.174.min.js","lib/pdf.worker-3.11.174.min.js",
+  "js/early.js","js/app.js","js/reader.js","js/ocr-worker.js","js/agent.js","lib/pdf-lib.min.js","lib/pdf-3.11.174.min.js","lib/pdf.worker-3.11.174.min.js",
   "fonts/caveat-600.woff2","fonts/caveat-700.woff2","fonts/spacemono-400.woff2","fonts/spacemono-700.woff2",
   "icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","icons/favicon.svg","llms.txt"];
-const STATIC=/\/(lib|fonts|icons)\//;
+const STATIC=/\/(lib|fonts|icons|ocr)\//;   /* ocr/: scaricata solo quando serve, poi resta per l'uso senza internet */
 
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));

@@ -218,3 +218,20 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 /* durante il trascinamento: dove andrà la pagina */
 .pg.target::after{content:"⤵ qui";position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:6;background:var(--hot);color:#1d2a44;border:2px solid var(--ink);border-radius:8px;font-size:12px;font-weight:700;padding:2px 8px;white-space:nowrap;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.pg.moved,.pg .mvk{animation:none}}
+
+/* 📖 Leggi */
+.lrbox{width:min(900px,100%);height:min(90vh,1000px);display:flex;flex-direction:column;gap:10px}
+#lrSub{font-size:12px;font-weight:400;color:var(--soft)}
+.lrbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lrbar label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.lrbar select{font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);max-width:180px}
+#lrProg{font-size:13px}#lrProg:empty{display:none}#lrProg .btn{margin-top:6px}
+#lrText{flex:1;min-height:0;overflow:auto;padding:14px 18px;background:var(--paper);border:2px solid var(--ink);border-radius:8px;font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:18px;line-height:1.65}
+#lrText h4{font-family:"Space Mono",monospace;font-size:13px;color:var(--soft);margin:18px 0 6px;border-bottom:1.5px dashed var(--soft);padding-bottom:4px}
+#lrText section:first-child h4{margin-top:0}
+#lrText p{margin:0 0 12px}
+#lrText .s{cursor:pointer;border-radius:4px;transition:background .15s}
+#lrText .s:hover{background:rgba(255,203,71,.25)}
+#lrText .s.now{background:var(--sun);color:#1d2a44;box-shadow:0 0 0 2px var(--sun)}
+.lrnote{color:var(--soft);font-style:italic;font-size:15px}
+.lrfoot{color:var(--soft);font-size:11px;text-align:center}

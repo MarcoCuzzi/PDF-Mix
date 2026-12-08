@@ -48,6 +48,9 @@ css/phone.css       solo telefono (fino a 700 px): barra in basso, menu che salg
 css/desktop.css     solo computer (oltre 700 px): tutta la larghezza, anteprima grande, impostazioni laterali
 js/app.js           codice dell'app
 js/early.js         tema e modalità anonima applicati prima che la pagina si disegni
+js/reader.js        «📖 Leggi»: testo delle pagine e lettura ad alta voce
+js/ocr-worker.js    riconoscimento del testo (OCR) in un worker, o nella pagina aprendo il file dal disco
+ocr/                Tesseract (WebAssembly) e modello italiano, scaricati solo al primo uso
 js/agent.js         strumenti per agenti IA (WebMCP e window.pdfmix)
 llms.txt            istruzioni per gli agenti IA
 lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)

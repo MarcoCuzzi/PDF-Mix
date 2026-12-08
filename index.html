@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Regole di sicurezza: la pagina può usare solo i propri file e non può contattare altri siti, nemmeno se un PDF malevolo riuscisse a eseguire codice. Valgono anche aprendo index.html dal disco. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>PDF·MIX — unisci e ritocca i tuoi PDF</title>
 <!-- installabile come app (vedi manifest.webmanifest e sw.js) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -59,6 +59,7 @@
 <button class="btn" id="grpbtn" aria-expanded="false" title="Scegli quante pagine mostrare per riga" data-tool>▦ Raggruppa</button>
 <span class="sep" aria-hidden="true"></span>
 <button class="btn" id="splitbtn" title="Dividi le pagine in più PDF" data-tool>✂ Dividi</button>
+<button class="btn" id="lrbtn" title="Trasforma le pagine in testo e ascoltalo ad alta voce" data-tool>📖 Leggi</button>
 <button class="btn" id="tbbtn" title="Scrivi testo, spunte o la data sulle pagine" data-tool>T Testo</button>
 <button class="btn hide" id="fmbtn" title="Compila i campi del modulo PDF" data-tool>📋 Modulo</button>
 <button class="btn" id="rdbtn" title="Copri con rettangoli neri i dati da non mostrare" data-tool>▮ Oscura</button>
@@ -73,7 +74,7 @@
 </div>
 </div>
 <div id="grp" class="sk hide"><span>Pagine per riga:</span><button class="chip on" data-c="0">Griglia</button><button class="chip" data-c="4">4</button><button class="chip" data-c="6">6</button><button class="chip" data-c="8">8</button><button class="chip" data-c="10">10</button><button class="chip" data-c="20">20</button></div>
-<div id="selbar" class="sk hide" role="toolbar" aria-label="Azioni sulle pagine selezionate"><b id="selcount" aria-live="polite"></b><button class="chip" id="selAll">Tutte</button><button class="chip" id="selNone">Nessuna</button><span class="selr"><input id="selRange" placeholder="es. 1-3, 7, pari" aria-label="Seleziona le pagine per numero" spellcheck="false"><button class="chip" id="selGo">Seleziona</button></span><span class="sp"></span><button class="btn" data-b="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra le pagine selezionate">↺</button><button class="btn" data-b="cw" title="Ruota a destra" aria-label="Ruota a destra le pagine selezionate">↻</button><button class="btn" data-b="dup" title="Duplica le pagine selezionate">⧉ Duplica</button><button class="btn" data-b="img" title="Scarica le pagine selezionate come immagini JPG o PNG">🖼 Immagini</button><button class="btn cool" data-b="ext" title="Crea un nuovo PDF solo con le pagine selezionate">⇩ Estrai</button><button class="btn" data-b="first" title="Sposta le pagine selezionate all’inizio">⇤ Inizio</button><button class="btn" data-b="last" title="Sposta le pagine selezionate in fondo">⇥ Fine</button><button class="btn hot" data-b="del" title="Elimina le pagine selezionate">✕ Elimina</button></div>
+<div id="selbar" class="sk hide" role="toolbar" aria-label="Azioni sulle pagine selezionate"><b id="selcount" aria-live="polite"></b><button class="chip" id="selAll">Tutte</button><button class="chip" id="selNone">Nessuna</button><span class="selr"><input id="selRange" placeholder="es. 1-3, 7, pari" aria-label="Seleziona le pagine per numero" spellcheck="false"><button class="chip" id="selGo">Seleziona</button></span><span class="sp"></span><button class="btn" data-b="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra le pagine selezionate">↺</button><button class="btn" data-b="cw" title="Ruota a destra" aria-label="Ruota a destra le pagine selezionate">↻</button><button class="btn" data-b="dup" title="Duplica le pagine selezionate">⧉ Duplica</button><button class="btn" data-b="read" title="Leggi il testo delle pagine selezionate">📖 Leggi</button><button class="btn" data-b="img" title="Scarica le pagine selezionate come immagini JPG o PNG">🖼 Immagini</button><button class="btn cool" data-b="ext" title="Crea un nuovo PDF solo con le pagine selezionate">⇩ Estrai</button><button class="btn" data-b="first" title="Sposta le pagine selezionate all’inizio">⇤ Inizio</button><button class="btn" data-b="last" title="Sposta le pagine selezionate in fondo">⇥ Fine</button><button class="btn hot" data-b="del" title="Elimina le pagine selezionate">✕ Elimina</button></div>
 <p class="hint" id="hint">Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.</p>
 <div id="grid"></div>
 </div>
@@ -188,6 +189,15 @@
 <p id="asrmsg"></p>
 <div class="pf"><button class="btn" id="asrNo">Ricomincia da capo</button><button class="btn cool big" id="asrYes">Riprendi</button></div>
 </div></div>
+<div id="lr" class="ov hide" style="z-index:22" role="dialog" aria-modal="true" aria-labelledby="lrt"><div class="box sk lrbox">
+<div class="ph"><b id="lrt" style="font-size:19px">📖 Leggi <small id="lrSub"></small></b><button class="btn" id="lrx" aria-label="Chiudi">✕</button></div>
+<div class="lrbar"><button class="btn cool" id="lrPlay">▶ Ascolta</button><button class="btn" id="lrStop" aria-label="Ferma la lettura">⏹</button>
+<label>Velocità <select id="lrRate"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select></label>
+<label>Voce <select id="lrVoice"></select></label><span class="sp"></span><button class="btn" id="lrCopy">⧉ Copia</button></div>
+<div id="lrProg" aria-live="polite"></div>
+<div id="lrText" tabindex="0" aria-label="Testo delle pagine"></div>
+<small class="lrfoot">Tocca una frase per iniziare a leggere da lì.</small>
+</div></div>
 <div id="cf" class="ov hide" style="z-index:30" role="alertdialog" aria-modal="true" aria-label="Conferma azione"><div class="box sk"><span class="cfl">Riepilogo dell’azione</span><p id="cfmsg"></p><div class="pf"><button class="btn" id="cfno">Annulla</button><button class="btn hot big" id="cfok">Sì, procedi</button></div></div></div>
 <div id="sp" class="ov hide" style="z-index:26" role="dialog" aria-modal="true" aria-label="Nuova firma"><div class="box sk">
 <div class="ph"><b style="font-size:18px">✍ Nuova firma</b><button class="btn" id="spx" aria-label="Chiudi">✕</button></div>
@@ -214,6 +224,7 @@
 <script src="lib/pdf-lib.min.js"></script>
 <script src="lib/pdf-3.11.174.min.js"></script>
 <script src="js/app.js"></script>
+<script src="js/reader.js"></script>
 <script src="js/agent.js"></script>
 </body>
 </html>

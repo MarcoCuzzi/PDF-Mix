@@ -249,6 +249,7 @@ function bulk(a){
   const ix=selIdx();if(!ix.length)return;
   const n=ix.length,l=ix.map(i=>i+1).join(", "),w=n===1?`la pagina ${l}`:`${n} pagine (${l.length>40?l.slice(0,40)+"…":l})`;
   if(a==="img")return openEx();
+  if(a==="read")return PdfReader.open({idx:ix});
   if(a==="ext")return guard(`Estrai ${w} in un nuovo PDF e apri l’anteprima (le pagine restano anche qui)`,()=>doMerge({idx:ix}));
   const T={cw:`Ruota ${w} di 90° a destra`,ccw:`Ruota ${w} di 90° a sinistra`,dup:`Duplica ${w}`,first:`Sposta ${w} all’inizio`,last:`Sposta ${w} in fondo`,del:`Elimina ${w}`};
   guard(T[a],()=>doBulk(a));
@@ -272,7 +273,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pw,#sheet,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pw,#sheet,#lr,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -1032,6 +1033,7 @@ function pageSheet(id){
     {i:"⇥",t:"In fondo",off:i===n-1,go:()=>guard(`Sposta la pagina ${i+1} in fondo`,()=>move(i,n-1))},
     {i:"⧉",t:"Duplica",go:()=>act(id,"dup")},
     {i:"T",t:"Scrivi sopra",go:()=>openTb(i)},
+    {i:"📖",t:"Leggi ad alta voce",off:p.blank,go:()=>PdfReader.open({idx:[i]})},
     {i:"▮",t:"Oscura",off:p.blank,go:()=>{SEL.clear();SEL.add(id);openRd();SEL.clear();selSync()}},
     {i:"⇩",t:"Estrai come PDF",go:()=>guard(`Estrai la pagina ${i+1} in un nuovo PDF`,()=>doMerge({idx:[i]}))},
     {i:"☑",t:"Seleziona",go:()=>{selMode=true;SEL.add(id);selAnchor=id;selSync()}},
@@ -1098,7 +1100,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#lr"))PdfReader.close();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 /* la forma dell'ingranaggio è già scritta in index.html, così appare subito */
 
 /* ---- filigrana ---- */

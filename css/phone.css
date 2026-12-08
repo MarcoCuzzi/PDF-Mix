@@ -53,3 +53,6 @@ html.has-pages .wrap{padding-bottom:110px}
 /* fluidità: le schede fuori dallo schermo non vengono disegnate finché non servono */
 #grid:not(.selm) .pg{content-visibility:auto;contain-intrinsic-size:auto 340px}
 .pg{contain:layout style}
+.lrbox{height:92vh}
+.lrbar select{max-width:120px}
+#lrText{font-size:17px;padding:12px}

@@ -207,6 +207,18 @@ const T=[
  inputSchema:{type:"object",properties:{level:{type:"string",enum:["none","hi","mid","lo"]}},required:["level"]},
  execute:async({level})=>{CMP.level=level;const sel=$("#pq");if(sel)sel.value=level;if(PV){PV.ready=pvApplyLevel();await PV.ready}return ok(PV?`Peso aggiornato: ${$("#pinfo").textContent}`:"Impostato: varrà alla prossima anteprima.")}},
 
+{name:"read_aloud",
+ description:"Open the «📖 Leggi» reader on some pages (positions, or the user's selection, or all) and optionally start reading aloud with the device voice; action 'stop' stops and 'close' closes it. Scanned pages are recognized on the device (OCR) after the user agrees. The text is shown to the user only: this tool never returns page content.",
+ inputSchema:{type:"object",properties:{action:{type:"string",enum:["open","play","stop","close"]},positions:{type:"array",items:{type:"integer",minimum:1}}},required:["action"]},
+ execute:async(a)=>{try{
+  if(a.action==="stop"){PdfReader.stop();return ok("Lettura fermata.")}
+  if(a.action==="close"){PdfReader.close();return ok("Lettore chiuso.")}
+  needPages();
+  const idx=Array.isArray(a.positions)&&a.positions.length?[...new Set(a.positions.map(v=>pos(v)))].sort((x,y)=>x-y):undefined;
+  await PdfReader.open(idx?{idx}:{});
+  if(a.action==="play"){PdfReader.play(0);return ok("Lettore aperto: la lettura ad alta voce è partita (se il browser lo permette senza un tocco dell'utente).")}
+  return ok("Lettore aperto: l'utente vede il testo e può premere «▶ Ascolta».")}catch(e){return fail(e.message)}}},
+
 {name:"merge_and_preview",
  description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},
