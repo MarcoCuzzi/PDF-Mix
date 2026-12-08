@@ -74,7 +74,9 @@ async function addFiles(files){
   asHint();
 }
 /* coda delle miniature: più worker in parallelo (uno per core, max 3), prima quelle visibili */
-const NW=Math.max(1,Math.min(3,navigator.hardwareConcurrency||2)),TQ=[],SLOT=[];
+/* sul telefono al massimo 2 miniature alla volta: il disegno avviene anche sulla pagina e non deve rubare fluidità */
+const isPhoneNow=()=>document.documentElement.classList.contains("ui-phone");
+const NW=Math.max(1,Math.min(matchMedia("(max-width:700px)").matches?2:3,navigator.hardwareConcurrency||2)),TQ=[],SLOT=[];
 function poolW(k){if(k===0)return PW;if(!SLOT[k])SLOT[k]={};if(SLOT[k].w===undefined){try{SLOT[k].w=new pdfjsLib.PDFWorker()}catch(e){SLOT[k].w=null}}return SLOT[k].w}
 function srcDoc(src,k){
   const S=sources[src];if(k===0||!S.buf)return Promise.resolve(S.doc);
@@ -96,7 +98,7 @@ function tqPump(){
       const i=tqPick(k);if(i<0)break;
       const[p]=TQ.splice(i,1),key=p.src+":"+p.n;if(TH[key])continue;
       TH[key]={w:0,h:0};SLOT[k].busy=1;
-      srcDoc(p.src,k).then(d=>thumb(d||sources[p.src].doc,p)).finally(()=>{SLOT[k].busy=0;tqPump()});
+      srcDoc(p.src,k).then(d=>thumb(d||sources[p.src].doc,p)).finally(()=>{SLOT[k].busy=0;setTimeout(tqPump,isPhoneNow()?24:0)});
     }
   }
   /* finite le miniature, le copie extra dei PDF nei worker non servono più: libera memoria */
@@ -123,7 +125,7 @@ function blankSize(pi){
 function thumbHTML(p){
   const t=p.blank?(z=>({w:z[0],h:z[1]}))(blankSize(pages.indexOf(p))):(TH[p.src+":"+p.n]||{}),w=t.w||210,h=t.h||297,q=p.rot%180!==0,s=Math.min(BW/(q?h:w),BH/(q?w:h));
   const st=`width:${w*s/BW*100}%;height:${h*s/BH*100}%;left:${(BW-w*s)/2/BW*100}%;top:${(BH-h*s)/2/BH*100}%;transform:rotate(${p.rot}deg)`;
-  return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
+  return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" decoding="async" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
 }
 function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
@@ -260,7 +262,7 @@ const TOUCH=matchMedia("(pointer:coarse)").matches;
 let tP=null,tT=0,tRaf=0;
 let tDropT=0;
 function tEnd(drop){
-  if(!tP)return;const s=tP;tP=null;clearTimeout(s.timer);cancelAnimationFrame(tRaf);if(s.on)tDropT=Date.now();
+  if(!tP)return;const s=tP;tP=null;clearTimeout(s.timer);cancelAnimationFrame(tRaf);document.removeEventListener("touchmove",tDragMove);if(s.on)tDropT=Date.now();
   if(s.ghost)s.ghost.remove();
   g.querySelectorAll(".target,.drag").forEach(x=>x.classList.remove("target","drag"));
   if(!s.on||!drop)return;
@@ -294,14 +296,17 @@ g.addEventListener("touchstart",e=>{
     gh.classList.remove("drag");gh.classList.add("tghost");gh.style.width=r.width+"px";gh.removeAttribute("data-id");
     tP.dx=tP.x0-r.left;tP.dy=tP.y0-r.top;document.body.append(gh);tP.ghost=gh;tMove();
     try{navigator.vibrate&&navigator.vibrate(15)}catch(err){}
+    document.addEventListener("touchmove",tDragMove,{passive:false});
     tRaf=requestAnimationFrame(tScroll);
   },380);
 },{passive:true});
+/* l'ascoltatore normale è «passivo»: lo scorrimento della pagina non aspetta mai il codice (più fluido sul telefono).
+   Solo durante il trascinamento di una pagina se ne aggiunge uno che blocca lo scorrimento. */
 g.addEventListener("touchmove",e=>{
-  if(!tP)return;const t=e.touches[0];tP.x=t.clientX;tP.y=t.clientY;
-  if(!tP.on){if(Math.hypot(tP.x-tP.x0,tP.y-tP.y0)>10)tEnd(false);return}
-  e.preventDefault();tMove();
-},{passive:false});
+  if(!tP||tP.on)return;const t=e.touches[0];tP.x=t.clientX;tP.y=t.clientY;
+  if(Math.hypot(tP.x-tP.x0,tP.y-tP.y0)>10)tEnd(false);
+},{passive:true});
+function tDragMove(e){if(!tP||!tP.on)return;const t=e.touches[0];tP.x=t.clientX;tP.y=t.clientY;e.preventDefault();tMove()}
 g.addEventListener("touchend",()=>tEnd(true));
 g.addEventListener("touchcancel",()=>tEnd(false));
 g.addEventListener("contextmenu",e=>{if(Date.now()-tT<1500)e.preventDefault()});

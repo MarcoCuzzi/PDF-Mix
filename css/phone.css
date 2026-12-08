@@ -49,3 +49,7 @@ html.has-pages .wrap{padding-bottom:110px}
 #selbar .btn{padding:7px 9px}
 #selRange{width:110px}
 #grid.selm{padding-bottom:190px}
+
+/* fluidità: le schede fuori dallo schermo non vengono disegnate finché non servono */
+#grid:not(.selm) .pg{content-visibility:auto;contain-intrinsic-size:auto 250px}
+.pg{contain:layout style}
