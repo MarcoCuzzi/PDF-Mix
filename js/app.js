@@ -127,7 +127,7 @@ function thumbHTML(p){
 }
 function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
-  asSave();
+  asSave();document.documentElement.classList.toggle("has-pages",pages.length>0);
   const has=pages.length>0;
   $("#drop").classList.toggle("hide",has);$("#work").classList.toggle("hide",!(has||hist.length||fut.length));
   $("#undo").disabled=!hist.length;$("#redo").disabled=!fut.length;
@@ -142,7 +142,7 @@ function render(){
     gr.querySelectorAll(".car").forEach((c,k)=>{c.scrollLeft=sc[k]||0});
   }else{gr.className="";gr.innerHTML=pages.map(card).join("")}
   selSync();
-  $("#hint").textContent=rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. "+(TOUCH?"Tieni premuta una pagina e trascinala per riordinare.":"Trascina per riordinare."):(TOUCH?"Tieni premuta una pagina e trascinala per cambiare l’ordine":"Trascina le pagine per cambiare l’ordine")+" (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
+  $("#hint").textContent=isPhone()?(rowDef?"Scorri ogni riga di lato. Tocca una pagina per le azioni, tienila premuta per spostarla.":"Tocca una pagina per ruotarla, duplicarla, spostarla… Tienila premuta per trascinarla. ↶ rimedia a tutto."):rowDef?"Scorri ogni riga di lato come un carosello. Con − e + scegli quante pagine stanno in quella riga. "+(TOUCH?"Tieni premuta una pagina e trascinala per riordinare.":"Trascina per riordinare."):(TOUCH?"Tieni premuta una pagina e trascinala per cambiare l’ordine":"Trascina le pagine per cambiare l’ordine")+" (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.";
 }
 function commit(){hist.push({p:pages.slice(),r:sizes.slice()});if(hist.length>60)hist.shift();fut=[];hintUndo=false}
 function rowOf(i){let a=0;for(let r=0;r<sizes.length;r++){a+=sizes[r];if(i<a)return r}return -1}
@@ -191,7 +191,7 @@ $("#grid").addEventListener("click",e=>{
 function selSync(){
   for(const id of [...SEL])if(!pages.some(p=>p.id===id))SEL.delete(id);
   const n=SEL.size,show=pages.length>0&&(selMode||n>0);
-  $("#selbar").classList.toggle("hide",!show);$("#grid").classList.toggle("selm",show);
+  $("#selbar").classList.toggle("hide",!show);$("#grid").classList.toggle("selm",show);document.documentElement.classList.toggle("sel-on",show);
   $("#selbtn").classList.toggle("on",selMode);$("#selbtn").setAttribute("aria-pressed",String(selMode));
   $("#selcount").textContent=n?`${n} selezionat${n===1?"a":"e"}`:(TOUCH?"Tocca le pagine da selezionare":"Clicca le pagine da selezionare");
   document.querySelectorAll("#selbar [data-b]").forEach(b=>b.disabled=!n);
@@ -208,6 +208,8 @@ function selPick(e,c){
 $("#grid").addEventListener("click",e=>{
   if(e.target.closest("button,input"))return;
   const c=e.target.closest(".pg");
+  if(c&&Date.now()-tDropT<500)return;
+  if(c&&isPhone()&&!selMode&&!SEL.size)return pageSheet(+c.dataset.id);
   if(c)return selPick(e,c);
   if(!selMode&&SEL.size&&e.target===e.currentTarget){SEL.clear();selSync()}
 });
@@ -239,7 +241,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pw,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pw,#sheet,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -256,8 +258,9 @@ g.addEventListener("drop",e=>{if(dragId===null)return;e.preventDefault();e.stopP
 /* ---- riordino al tocco: tieni premuta una pagina e trascinala ---- */
 const TOUCH=matchMedia("(pointer:coarse)").matches;
 let tP=null,tT=0,tRaf=0;
+let tDropT=0;
 function tEnd(drop){
-  if(!tP)return;const s=tP;tP=null;clearTimeout(s.timer);cancelAnimationFrame(tRaf);
+  if(!tP)return;const s=tP;tP=null;clearTimeout(s.timer);cancelAnimationFrame(tRaf);if(s.on)tDropT=Date.now();
   if(s.ghost)s.ghost.remove();
   g.querySelectorAll(".target,.drag").forEach(x=>x.classList.remove("target","drag"));
   if(!s.on||!drop)return;
@@ -359,25 +362,25 @@ async function pvApplyLevel(){
   sel.disabled=false;pvInfo();pvRender();
 }
 async function pvRender(){
-  const tok=++pvTok,body=$("#pbody");body.innerHTML="";
+  const tok=++pvTok,body=$("#pbody");body.innerHTML="";PV.rw=pvW();
   if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}
   try{
     const doc=pvDoc=await pdfOpen(PV.cur.slice());
     for(let i=1;i<=doc.numPages;i++){
       if(tok!==pvTok)return;
-      const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(3,420/v0.width)});
+      const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4,pvPx()/v0.width)});
       const c=document.createElement("canvas");c.width=v.width;c.height=v.height;
       await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
       if(tok!==pvTok)return;
       const f=document.createElement("figure"),cap=document.createElement("figcaption");
-      cap.textContent="pag. "+i;f.append(c,cap);body.append(f);
+      cap.textContent="pag. "+i;f.dataset.n=i;f.append(c,cap);body.append(f);
     }
   }catch(e){if(tok===pvTok)body.textContent="Anteprima non disponibile, ma il PDF è pronto: puoi scaricarlo."}
 }
 async function showPreview(bytes,name,count,raster,title){
   const pv=$("#pv");$("#ptitle").textContent=title||"Anteprima del PDF finale";
   PV={orig:bytes,cur:bytes,name,count,raster,note:""};
-  pv.classList.remove("hide");$("#pq").value=CMP.level;pvInfo();
+  pv.classList.remove("hide");$("#pq").value=CMP.level;$("#pvz").value=pvW();pvInfo();
   $("#pback").onclick=closePv;
   pv.onclick=e=>{if(e.target===pv)closePv()};
   $("#pok").onclick=()=>{if(!PV)return;saveBytes(PV.cur,PV.name);closePv();toast("Fatto! PDF pronto ✦")};
@@ -896,7 +899,7 @@ async function asSetOn(on,quiet){
 }
 function asUi(){
   const a=$("#anon");a.classList.toggle("on",!AS.on);document.documentElement.classList.toggle("anon-on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
-  const t=$("#asTag");t.textContent=AS.on?"💾 salvato qui":"🕶 anonima";t.classList.toggle("anon-on",!AS.on);
+  const t=$("#asTag");t.innerHTML=AS.on?"💾<span> salvato qui</span>":"🕶<span> anonima</span>";t.classList.toggle("anon-on",!AS.on);
   t.title=AS.on?"Il lavoro è salvato su questo dispositivo per 7 giorni. Tocca per passare alla modalità anonima.":"Modalità anonima: niente viene salvato. Tocca per tornare a ricordare il lavoro.";
   const c=$("#asOn");if(c)c.checked=AS.on;
 }
@@ -940,6 +943,69 @@ async function asCheck(){
   $("#asrYes").onclick=async()=>{$("#asr").classList.add("hide");await asRestore(st)};
   $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}};
 }
+/* ---- interfaccia: telefono o computer (la scelta la fa js/early.js) ---- */
+const isPhone=()=>document.documentElement.classList.contains("ui-phone");
+/* sul computer nome del file e «Unisci e scarica» stanno in alto a destra, accanto all'ingranaggio; sul telefono nella barra */
+function placeEnd(){const e=$(".endgrp");if(isPhone()){if(e.parentElement.id!=="bar")$("#bar").append(e)}else if(e.parentElement.tagName!=="HEADER")$("header .hbtns").before(e)}
+placeEnd();
+try{matchMedia("(max-width:700px)").addEventListener("change",()=>{placeEnd();render()})}catch(e){}
+/* ---- anteprima: grandezza delle pagine (zoom) e pagina ingrandita ---- */
+const PVZ={w:360};try{PVZ.w=+localStorage.getItem("pdfmix_pvz")||360}catch(e){}
+const pvW=()=>isPhone()?Math.max(150,(innerWidth-60)/2):PVZ.w;
+const pvPx=()=>Math.min(1800,Math.max(pvW(),300)*Math.min(2,devicePixelRatio||1));
+function pvZoomApply(){$("#pbody").style.setProperty("--pvw",PVZ.w+"px")}
+let pvZT;
+$("#pvz").addEventListener("input",e=>{PVZ.w=+e.target.value;pvZoomApply();try{localStorage.setItem("pdfmix_pvz",PVZ.w)}catch(err){}clearTimeout(pvZT);pvZT=setTimeout(()=>{if(PV&&PVZ.w>PV.rw*1.15)pvRender()},350)});
+pvZoomApply();
+$("#pbody").addEventListener("click",async e=>{
+  const f=e.target.closest("figure");if(!f||!pvDoc)return;
+  const big=f.classList.toggle("big");if(!big)return;
+  f.scrollIntoView({block:"nearest",behavior:"smooth"});
+  try{const pg=await pvDoc.getPage(+f.dataset.n),v0=pg.getViewport({scale:1}),w=Math.min(2400,Math.min(1100,$("#pbody").clientWidth)*Math.min(2,devicePixelRatio||1)),v=pg.getViewport({scale:w/v0.width});
+    const c=document.createElement("canvas");c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+    const old=f.querySelector("canvas");if(old&&f.classList.contains("big"))old.replaceWith(c)}catch(err){}
+});
+/* ---- menu che salgono dal basso (telefono) o finestre (computer) ---- */
+function openSheet(title,items,head){
+  $("#shT").textContent=title;$("#shHead").innerHTML=head||"";$("#shHead").style.display=head?"":"none";
+  const b=$("#shBody");b.innerHTML="";
+  for(const it of items){
+    const x=document.createElement("button");x.type="button";if(it.hot)x.className="hot";x.disabled=!!it.off;
+    x.innerHTML=`<span class="i">${it.i}</span><span>${esc(it.t)}</span>`;
+    x.onclick=()=>{closeSheet();it.go()};b.append(x);
+  }
+  $("#sheet").classList.remove("hide");
+}
+function closeSheet(){$("#sheet").classList.add("hide")}
+$("#shX").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+/* «Altro»: prende da sola gli strumenti della barra segnati con data-tool, così un pulsante nuovo compare anche qui */
+function moreSheet(){
+  const items=[...document.querySelectorAll("#bar [data-tool]")].filter(b=>!b.classList.contains("hide")).map(b=>{const t=b.textContent.trim(),sp=t.indexOf(" ");return{i:sp>0?t.slice(0,sp):"•",t:sp>0?t.slice(sp+1):t,go:()=>b.click(),hot:b.id==="clear"}});
+  items.push({i:"⚙",t:"Impostazioni",go:()=>$("#gear").click()});
+  openSheet("Altro",items);
+}
+function pageSheet(id){
+  const i=pages.findIndex(p=>p.id===id),p=pages[i];if(!p)return;
+  const t=p.blank?null:TH[p.src+":"+p.n],n=pages.length;
+  const head=`${t&&t.img?`<img src="${t.img}" alt="" style="transform:rotate(${p.rot}deg)">`:`<span class="blankth"></span>`}<div><b>Pagina ${i+1} di ${n}</b><br><small>${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</small></div>`;
+  openSheet("Pagina "+(i+1),[
+    {i:"↺",t:"Ruota a sinistra",go:()=>act(id,"ccw")},
+    {i:"↻",t:"Ruota a destra",go:()=>act(id,"cw")},
+    {i:"◀",t:"Sposta prima",off:i===0,go:()=>act(id,"l")},
+    {i:"▶",t:"Sposta dopo",off:i===n-1,go:()=>act(id,"r")},
+    {i:"⇤",t:"All’inizio",off:i===0,go:()=>guard(`Sposta la pagina ${i+1} all’inizio`,()=>move(i,0))},
+    {i:"⇥",t:"In fondo",off:i===n-1,go:()=>guard(`Sposta la pagina ${i+1} in fondo`,()=>move(i,n-1))},
+    {i:"⧉",t:"Duplica",go:()=>act(id,"dup")},
+    {i:"T",t:"Scrivi sopra",go:()=>openTb(i)},
+    {i:"▮",t:"Oscura",off:p.blank,go:()=>{SEL.clear();SEL.add(id);openRd();SEL.clear();selSync()}},
+    {i:"⇩",t:"Estrai come PDF",go:()=>guard(`Estrai la pagina ${i+1} in un nuovo PDF`,()=>doMerge({idx:[i]}))},
+    {i:"☑",t:"Seleziona",go:()=>{selMode=true;SEL.add(id);selAnchor=id;selSync()}},
+    {i:"✕",t:"Elimina",hot:true,go:()=>act(id,"del")},
+  ],head);
+}
+$("#dkSel").onclick=()=>$("#selbtn").click();
+$("#dkMore").onclick=moreSheet;
+$("#dkMerge").onclick=()=>$("#merge").click();
 /* ---- impostazioni e modalità insicuro ---- */
 const S={unsure:false,anim:true,theme:"auto"};
 try{Object.assign(S,JSON.parse(localStorage.getItem("pdfmix")||"{}"))}catch(e){}
@@ -964,7 +1030,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 /* la forma dell'ingranaggio è già scritta in index.html, così appare subito */
 
 /* ---- filigrana ---- */

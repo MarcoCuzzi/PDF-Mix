@@ -7,4 +7,6 @@
     if(s.theme&&s.theme!=="auto")document.documentElement.setAttribute("data-theme",s.theme);
     if(localStorage.getItem("pdfmix_anon")==="1")document.documentElement.classList.add("anon-on");
   }catch(e){}
+  /* telefono o computer: decide quale interfaccia usare (vedi css/phone.css e css/desktop.css) */
+  try{var m=matchMedia("(max-width:700px)");var f=function(){document.documentElement.classList.toggle("ui-phone",m.matches)};f();m.addEventListener("change",f)}catch(e){}
 })();

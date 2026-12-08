@@ -1,0 +1,38 @@
+/* PDF·MIX — interfaccia per il computer (schermi oltre 700 px).
+   Si applica sopra style.css: qui cambia solo il computer, il telefono non viene toccato. */
+
+/* usa tutta la larghezza dello schermo */
+.wrap{max-width:min(1680px,100%);padding:22px 32px 100px}
+#grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+
+/* barra in alto divisa in gruppi */
+#bar .sp{display:none}
+/* nome del file e «Unisci e scarica» in alto a destra (li sposta js/app.js, placeEnd) */
+header .endgrp{display:flex;align-items:center;gap:10px;margin-left:auto}
+header .endgrp~.hbtns{margin-left:14px}
+html:not(.has-pages) header .endgrp{display:none}
+#bar{min-height:0}
+#bar .sep{width:2px;align-self:stretch;margin:4px 2px;background:var(--soft);opacity:.35;border-radius:2px}
+
+/* con il mouse i pulsanti delle pagine compaiono al passaggio: la griglia resta pulita */
+@media (hover:hover) and (pointer:fine){
+  .pg .act{position:absolute;left:14px;right:14px;bottom:38px;z-index:3;padding:6px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:2px 2px 0 var(--ink);opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .15s,transform .15s}
+  .pg:hover .act,.pg:focus-within .act{opacity:1;transform:none;pointer-events:auto}
+}
+
+/* anteprima grande: quasi tutto lo schermo, con lo zoom 🔍 */
+#pv .box{width:min(1600px,96vw);height:94vh;max-height:94vh}
+#pbody{grid-template-columns:repeat(auto-fill,minmax(var(--pvw,360px),1fr));gap:22px;padding:18px}
+
+/* impostazioni come pannello laterale: si vedono ancora le pagine */
+#st{justify-content:flex-end;padding:0;background:rgba(10,15,30,.35)}
+#st>.box{width:min(480px,100vw);height:100vh;max-height:100vh;border-radius:0;border-right:0;border-top:0;border-bottom:0;animation:sidein .22s ease-out}
+@keyframes sidein{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#st>.box{animation:none}}
+
+/* schermi da portatile: tutto un po' più compatto, così sta su una riga */
+#merge{white-space:nowrap}
+header .endgrp #fname{width:180px}
+@media (max-width:1400px){#bar{gap:8px}#bar .btn{padding:8px 11px;font-size:13px}header .endgrp #merge{padding:12px 18px;font-size:16px}}
+@media (max-width:1150px){header .tag{display:none}header .endgrp #fname{width:140px}#asTag span{display:none}}
+@media (max-width:900px){header{flex-wrap:wrap}header .endgrp{order:3;flex-basis:100%;justify-content:flex-end;margin:6px 0 0}header .endgrp~.hbtns{margin-left:auto}}

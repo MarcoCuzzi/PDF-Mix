@@ -43,7 +43,9 @@ git clone https://github.com/MarcoCuzzi/pdf-mix.git
 
 ```
 index.html          pagina e struttura dell'interfaccia
-css/style.css       stile (temi chiaro/scuro, font)
+css/style.css       stile comune (temi chiaro/scuro, font, componenti)
+css/phone.css       solo telefono (fino a 700 px): barra in basso, menu che salgono dal basso
+css/desktop.css     solo computer (oltre 700 px): tutta la larghezza, anteprima grande, impostazioni laterali
 js/app.js           codice dell'app
 js/early.js         tema e modalità anonima applicati prima che la pagina si disegni
 js/agent.js         strumenti per agenti IA (WebMCP e window.pdfmix)
@@ -52,6 +54,9 @@ lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)
 fonts/              font Caveat e Space Mono (woff2) e relative licenze OFL
 _headers            cache lunga su Cloudflare Pages per librerie e font
 ```
+
+Per migliorare solo il telefono o solo il computer basta toccare il suo file CSS.
+Gli strumenti della barra segnati con `data-tool` compaiono da soli nel menu «Altro» del telefono.
 
 Nessun passaggio di build: i file vengono pubblicati così come sono.
 Funziona anche senza internet: scarica il progetto e apri `index.html` con un doppio clic.

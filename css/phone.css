@@ -1,0 +1,51 @@
+/* PDF·MIX — interfaccia per il telefono (schermi fino a 700 px).
+   Si applica sopra style.css: qui cambia solo il telefono, il computer non viene toccato. */
+
+/* intestazione più compatta */
+header{gap:8px;align-items:flex-start}
+header>svg{width:44px;height:44px;margin-top:4px}
+.tag{font-size:11px}
+h1{font-size:clamp(32px,10vw,64px)}
+.hbtns{gap:6px}
+.anon{width:46px;height:46px;font-size:19px}
+.anon span{font-size:8px}
+.gear{width:50px;height:50px}
+.gear svg{width:50px;height:50px}
+
+/* barra in alto: restano solo indietro/avanti, salvataggio e nome del file; il resto va nella barra in basso e nel menu «Altro» */
+#bar{gap:8px;padding:10px}
+#bar [data-tool],#bar .sep,#bar #selbtn,#bar #merge,#bar #count{display:none!important}
+#bar .btn{padding:8px 11px;font-size:13px}
+#fname{flex:1 1 120px;min-width:0}
+
+/* barra in basso, dove arriva il pollice */
+html.has-pages:not(.sel-on) #dock{display:flex}
+#dock{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;gap:6px;padding:6px;background:var(--card);border:2.5px solid var(--ink);border-radius:20px 8px 18px 10px;box-shadow:4px 4px 0 var(--ink);animation:upin .25s ease-out}
+#dock button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:21px;line-height:1;padding:7px 2px 6px;border:0;border-radius:12px;background:none;color:var(--ink);cursor:pointer}
+#dock button span{font-size:10px;font-weight:700}
+#dock button:active{background:var(--paper)}
+#dock button.go{background:var(--cool);color:#10202e;border:2px solid var(--ink)}
+html.has-pages .wrap{padding-bottom:110px}
+
+/* schede delle pagine: niente pulsantini, si tocca la pagina per il menu */
+.pg .act{display:none}
+#grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.pg{padding:8px}
+
+/* finestre e menu che salgono dal basso */
+.ov{align-items:flex-end;padding:0}
+.ov>.box{width:100%;max-width:none!important;border-radius:22px 22px 0 0;max-height:92vh;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:upin .24s ease-out}
+.ov>.box::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--soft);opacity:.5;margin:-6px auto 10px}
+#shBody{grid-template-columns:1fr 1fr}
+#pv{padding:0}
+#pv .box{width:100%;height:100%;max-height:100%;border-radius:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#pbody{grid-template-columns:1fr 1fr}
+.pvz{display:none}
+@keyframes upin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#dock,.ov>.box{animation:none}}
+
+/* barra della selezione al posto di quella in basso */
+#selbar{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;gap:6px;max-height:45vh;overflow:auto;animation:upin .22s ease-out}
+#selbar .btn{padding:7px 9px}
+#selRange{width:110px}
+#grid.selm{padding-bottom:190px}
