@@ -20,7 +20,7 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),texts:TB.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(RD.get(p.id)||[]).length>0})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),texts:TB.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(RD.get(p.id)||[]).length>0,lightened:p.lite?{hi:"light",mid:"medium",lo:"strong"}[p.lite]+(p.gray?"+gray":""):null})),
     files:sources.map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
@@ -71,6 +71,13 @@ const T=[
  inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},direction:{type:"string",enum:["right","left","180"]}},required:["positions","direction"]},
  execute:async({positions,direction})=>{try{needPages();const ids=[...new Set(positions.map(v=>pages[pos(v)].id))],d={right:90,left:270,"180":180}[direction];if(!d)throw new Error("direzione non valida");
   return run(`Ruota ${ids.length===1?"la pagina":"le pagine"} ${positions.join(", ")} (${direction==="right"?"a destra":direction==="left"?"a sinistra":"di 180°"})`,()=>{commit();pages=pages.map(p=>ids.includes(p.id)?{...p,rot:(p.rot+d)%360}:p);render()},"Rotazione applicata.")}catch(e){return fail(e.message)}}},
+
+{name:"lighten_pages",
+ description:"Reduce the file size of specific heavy pages (scans, technical drawings, maps, heavy fonts) by turning them into a light JPEG image when the PDF is built. level: 'light' (150 dpi, fine for printing), 'medium' (110 dpi), 'strong' (72 dpi, screen only), or 'none' to undo. gray: true for grayscale. Text on those pages will no longer be selectable or searchable. Other pages are untouched. Can be undone with undo.",
+ inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},level:{type:"string",enum:["light","medium","strong","none"]},gray:{type:"boolean"}},required:["positions","level"]},
+ execute:async({positions,level,gray})=>{try{needPages();const lv={light:"hi",medium:"mid",strong:"lo",none:null}[level];if(lv===undefined)throw new Error("livello non valido");
+  const ids=new Set(positions.map(v=>pages[pos(v)]).filter(p=>!p.blank).map(p=>p.id));if(!ids.size)throw new Error("nessuna pagina da alleggerire (le pagine bianche non servono)");
+  return run(lv?`Alleggerisci ${ids.size===1?"la pagina":"le pagine"} ${positions.join(", ")} (${LITE[lv].t.toLowerCase()}${gray?", in grigio":""})`:`Togli l’alleggerimento dalle pagine ${positions.join(", ")}`,()=>{commit();pages=pages.map(p=>{if(!ids.has(p.id))return p;const q={...p};if(lv){q.lite=lv;q.gray=!!gray}else{delete q.lite;delete q.gray}return q});render()},lv?`${ids.size} pagine segnate da alleggerire: la conversione avviene quando si crea il PDF.`:"Alleggerimento tolto.")}catch(e){return fail(e.message)}}},
 
 {name:"delete_pages",
  description:"Remove one or more pages from the result. The original files are not touched and the action can be undone with undo.",

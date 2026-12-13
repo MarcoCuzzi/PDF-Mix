@@ -63,6 +63,7 @@
 <button class="btn" id="tbbtn" title="Scrivi testo, spunte o la data sulle pagine" data-tool>T Testo</button>
 <button class="btn hide" id="fmbtn" title="Compila i campi del modulo PDF" data-tool>📋 Modulo</button>
 <button class="btn" id="rdbtn" title="Copri con rettangoli neri i dati da non mostrare" data-tool>▮ Oscura</button>
+<button class="btn" id="ltbtn" title="Riduci il peso di alcune pagine trasformandole in immagini leggere" data-tool>🪶 Alleggerisci</button>
 <span class="sep" aria-hidden="true"></span>
 <button class="btn" id="clear" data-tool>🗑 Svuota</button>
 <span class="sp"></span>
@@ -74,7 +75,7 @@
 </div>
 </div>
 <div id="grp" class="sk hide"><span>Pagine per riga:</span><button class="chip on" data-c="0">Griglia</button><button class="chip" data-c="4">4</button><button class="chip" data-c="6">6</button><button class="chip" data-c="8">8</button><button class="chip" data-c="10">10</button><button class="chip" data-c="20">20</button></div>
-<div id="selbar" class="sk hide" role="toolbar" aria-label="Azioni sulle pagine selezionate"><b id="selcount" aria-live="polite"></b><button class="chip" id="selAll">Tutte</button><button class="chip" id="selNone">Nessuna</button><span class="selr"><input id="selRange" placeholder="es. 1-3, 7, pari" aria-label="Seleziona le pagine per numero" spellcheck="false"><button class="chip" id="selGo">Seleziona</button></span><span class="sp"></span><button class="btn" data-b="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra le pagine selezionate">↺</button><button class="btn" data-b="cw" title="Ruota a destra" aria-label="Ruota a destra le pagine selezionate">↻</button><button class="btn" data-b="dup" title="Duplica le pagine selezionate">⧉ Duplica</button><button class="btn" data-b="read" title="Leggi il testo delle pagine selezionate">📖 Leggi</button><button class="btn" data-b="img" title="Scarica le pagine selezionate come immagini JPG o PNG">🖼 Immagini</button><button class="btn cool" data-b="ext" title="Crea un nuovo PDF solo con le pagine selezionate">⇩ Estrai</button><button class="btn" data-b="first" title="Sposta le pagine selezionate all’inizio">⇤ Inizio</button><button class="btn" data-b="last" title="Sposta le pagine selezionate in fondo">⇥ Fine</button><button class="btn hot" data-b="del" title="Elimina le pagine selezionate">✕ Elimina</button></div>
+<div id="selbar" class="sk hide" role="toolbar" aria-label="Azioni sulle pagine selezionate"><b id="selcount" aria-live="polite"></b><button class="chip" id="selAll">Tutte</button><button class="chip" id="selNone">Nessuna</button><span class="selr"><input id="selRange" placeholder="es. 1-3, 7, pari" aria-label="Seleziona le pagine per numero" spellcheck="false"><button class="chip" id="selGo">Seleziona</button></span><span class="sp"></span><button class="btn" data-b="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra le pagine selezionate">↺</button><button class="btn" data-b="cw" title="Ruota a destra" aria-label="Ruota a destra le pagine selezionate">↻</button><button class="btn" data-b="dup" title="Duplica le pagine selezionate">⧉ Duplica</button><button class="btn" data-b="read" title="Leggi il testo delle pagine selezionate">📖 Leggi</button><button class="btn" data-b="lite" title="Riduci il peso delle pagine selezionate">🪶 Alleggerisci</button><button class="btn" data-b="img" title="Scarica le pagine selezionate come immagini JPG o PNG">🖼 Immagini</button><button class="btn cool" data-b="ext" title="Crea un nuovo PDF solo con le pagine selezionate">⇩ Estrai</button><button class="btn" data-b="first" title="Sposta le pagine selezionate all’inizio">⇤ Inizio</button><button class="btn" data-b="last" title="Sposta le pagine selezionate in fondo">⇥ Fine</button><button class="btn hot" data-b="del" title="Elimina le pagine selezionate">✕ Elimina</button></div>
 <p class="hint" id="hint">Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.</p>
 <div id="grid"></div>
 </div>
@@ -155,6 +156,14 @@
 <div id="rdwrap"><canvas id="rdcv"></canvas><div id="rdov" aria-label="Trascina per disegnare un rettangolo nero"></div></div>
 <small style="color:var(--soft);font-size:11px;display:block;text-align:center">Trascina sopra nomi, numeri o firme per coprirli. Le pagine oscurate diventano un’immagine: il testo coperto viene eliminato davvero, ma su quelle pagine non si potrà più selezionare o cercare il testo.</small>
 <div class="wmr" style="justify-content:center"><button class="btn" id="rdUndo">↶ Togli l’ultimo</button><button class="btn" id="rdClr">Pulisci questa pagina</button><span id="rdCnt"></span></div>
+</div></div>
+<div id="lt" class="ov hide" style="z-index:24" role="dialog" aria-modal="true" aria-labelledby="ltt"><div class="box sk ltbox">
+<div class="ph"><b id="ltt" style="font-size:18px">🪶 Alleggerisci pagine</b><button class="btn" id="ltx" aria-label="Chiudi">✕</button></div>
+<p class="ltnote">Per i PDF che restano pesanti anche con la compressione: scansioni, disegni tecnici, mappe, pagine con font pesanti. Le pagine scelte diventano un’immagine leggera; <b>su quelle pagine il testo non si potrà più selezionare o cercare</b>. Le altre restano com’erano.</p>
+<div class="ltlv" role="radiogroup" aria-label="Quanto alleggerire" id="ltLv"></div>
+<label class="ltg"><input type="checkbox" id="ltGray"> Bianco e nero (scala di grigi): ancora più leggero</label>
+<div class="ltlist"><div class="lthead"><b id="ltSum"></b><span class="sp"></span><button class="chip" id="ltHeavy" title="Scegli le pagine che pesano di più">Solo le più pesanti</button><button class="chip" id="ltAllOn">Tutte</button><button class="chip" id="ltAllOff">Nessuna</button></div><div id="ltRows"></div></div>
+<div class="pf"><button class="btn" id="ltOff">Togli l’alleggerimento</button><span class="sp"></span><button class="btn cool" id="ltGo">🪶 Alleggerisci</button></div>
 </div></div>
 <div id="ex" class="ov hide" style="z-index:22" role="dialog" aria-modal="true" aria-labelledby="ext"><div class="box sk">
 <div class="ph"><b id="ext" style="font-size:20px">🖼 Pagine come immagini</b><button class="btn" id="exx" aria-label="Chiudi">✕</button></div>
@@ -255,6 +264,7 @@
 <script src="lib/pdf-3.11.174.min.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reader.js"></script>
+<script src="js/lite.js"></script>
 <script src="js/agent.js"></script>
 </body>
 </html>

@@ -287,3 +287,25 @@ html.anon-on .anon{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0
 .prwarn{border-left:4px solid var(--hot);padding-left:10px}
 .pbnhead{display:block;margin-bottom:4px;color:var(--hot)}
 .pbnhead.hide{display:none}
+.pg .ltk{position:absolute;bottom:4px;right:4px;z-index:2;background:var(--card);border:1.5px solid var(--ink);border-radius:4px;font-size:11px;padding:0 4px}
+.ltbox{width:min(680px,100%);max-height:92vh;display:flex;flex-direction:column;gap:10px}
+.ltnote{margin:0;font-size:13px;line-height:1.45}
+.ltlv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ltl{display:flex;flex-direction:column;gap:2px;border:2px solid var(--ink);border-radius:8px;padding:8px 10px;cursor:pointer;background:var(--paper)}
+.ltl input{position:absolute;opacity:0;pointer-events:none}
+.ltl small{font-size:11px;color:var(--soft);line-height:1.3}
+.ltl.on{background:var(--cool);color:#fff}.ltl.on small{color:#fff}
+.ltl:focus-within{outline:3px solid var(--hot)}
+.ltg{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.ltlist{border:2px solid var(--ink);border-radius:8px;display:flex;flex-direction:column;min-height:0;flex:1}
+.lthead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:2px dashed var(--soft);font-size:13px}
+#ltRows{overflow:auto;max-height:42vh}
+.ltr{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:8px;padding:6px 10px;font-size:13px;border-bottom:1px solid rgba(0,0,0,.08);cursor:pointer}
+.ltr .ltsrc{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.ltr .ltw{text-align:right;white-space:nowrap}
+.ltr .lte{white-space:nowrap;min-width:90px}
+.ltr .lte em{color:var(--hot);font-style:normal;font-size:11px}
+.ltr.heavy .ltw{color:var(--hot);font-weight:700}
+.ltr.heavy .ltw::before{content:"⚠ "}
+.ltr.on{background:rgba(31,174,159,.1)}
+@media (max-width:700px){.ltlv{grid-template-columns:1fr}.ltl{flex-direction:row;align-items:baseline;gap:8px;padding:6px 10px}.ltr{grid-template-columns:auto auto 1fr auto;row-gap:0}.ltr .ltsrc{display:none}.ltr .lte{grid-column:3/5;text-align:right;min-width:0}#ltRows{max-height:34vh}}

@@ -127,7 +127,7 @@ function thumbHTML(p){
   const st=`width:${w*s/BW*100}%;height:${h*s/BH*100}%;left:${(BW-w*s)/2/BW*100}%;top:${(BH-h*s)/2/BH*100}%;transform:rotate(${p.rot}deg)`;
   return p.blank?`<div class="bl" style="${st}">vuota</div>`:t.img?`<img src="${t.img}" alt="" draggable="false" decoding="async" style="${st}">`:`<div class="bl" style="${st}">…</div>`;
 }
-function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
+function card(p,i){return `<div class="pg sk${SEL.has(p.id)?" sel":""}" draggable="true" data-id="${p.id}"><span class="n">${i+1}</span><span class="ck" aria-hidden="true">✓</span>${wmHit(i)?'<span class="wmk" title="Filigrana su questa pagina">◈</span>':""}<div class="th">${thumbHTML(p)}${sigHit(p)?'<span class="sgk" title="Firma su questa pagina">✍</span>':""}${(RD.get(p.id)||[]).length?'<span class="rdk" title="Pagina con parti oscurate">▮</span>':""}${p.lite?`<span class="ltk" title="Pagina alleggerita: ${LITE[p.lite].t}${p.gray?", in grigio":""}">🪶</span>`:""}${TB.some(t=>t.pid===p.id)?'<span class="tbk" title="Testo aggiunto su questa pagina">T</span>':""}</div><div class="src">${p.blank?"pagina bianca":esc(sources[p.src].name)+" · p."+p.n}</div><div class="act"><button data-a="l" title="Sposta indietro" aria-label="Sposta indietro">◀</button><button data-a="ccw" title="Ruota a sinistra" aria-label="Ruota a sinistra">↺</button><button data-a="cw" title="Ruota a destra" aria-label="Ruota a destra">↻</button><button data-a="dup" title="Duplica" aria-label="Duplica">⧉</button><button data-a="del" title="Elimina" aria-label="Elimina">✕</button><button data-a="r" title="Sposta avanti" aria-label="Sposta avanti">▶</button></div></div>`}
 function render(){
   asSave();document.documentElement.classList.toggle("has-pages",pages.length>0);
   const has=pages.length>0;
@@ -250,6 +250,7 @@ function bulk(a){
   const n=ix.length,l=ix.map(i=>i+1).join(", "),w=n===1?`la pagina ${l}`:`${n} pagine (${l.length>40?l.slice(0,40)+"…":l})`;
   if(a==="img")return openEx();
   if(a==="read")return PdfReader.open({idx:ix});
+  if(a==="lite")return openLite(ix.map(i=>pages[i].id));
   if(a==="ext")return guard(`Estrai ${w} in un nuovo PDF e apri l’anteprima (le pagine restano anche qui)`,()=>doMerge({idx:ix}));
   const T={cw:`Ruota ${w} di 90° a destra`,ccw:`Ruota ${w} di 90° a sinistra`,dup:`Duplica ${w}`,first:`Sposta ${w} all’inizio`,last:`Sposta ${w} in fondo`,del:`Elimina ${w}`};
   guard(T[a],()=>doBulk(a));
@@ -273,7 +274,7 @@ $("#selGo").onclick=selGo;
 $("#selRange").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();selGo()}});
 window.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!pages.length)return;
-  if([..."#pw,#pr,#sheet,#lr,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
+  if([..."#pw,#pr,#lt,#sheet,#lr,#pv,#cf,#tb,#fm,#ex,#dv,#rd,#sp,#pl,#st".split(",")].some(id=>{const x=$(id);return x&&!x.classList.contains("hide")}))return;
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==="a"){e.preventDefault();pages.forEach(p=>SEL.add(p.id));selSync()}
   else if(e.key==="Escape"&&(SEL.size||selMode)){SEL.clear();selMode=false;selSync()}
@@ -424,6 +425,27 @@ async function showPreview(bytes,name,count,raster,title){
 $("#pq").onchange=e=>{CMP.level=e.target.value;if(PV)PV.ready=pvApplyLevel()};
 /* testo breve per un elenco di posizioni (0-based): [0,1,2,6] → "1-3_7" */
 function rangeTag(ix){const r=[];for(let k=0;k<ix.length;){let j=k;while(j+1<ix.length&&ix[j+1]===ix[j]+1)j++;r.push(j>k?`${ix[k]+1}-${ix[j]+1}`:`${ix[k]+1}`);k=j+1}const t=r.join("_");return t.length>40?t.slice(0,40)+"…":t}
+/* ---- pagine alleggerite: la pagina diventa un'immagine JPEG alla risoluzione scelta.
+   Serve per i casi in cui la compressione delle foto non basta: scansioni in altri formati,
+   disegni tecnici e mappe con moltissimi vettori, pagine con font molto pesanti. ---- */
+const LITE={
+  hi:{dpi:150,q:.8,t:"Leggera",d:"150 dpi · buona anche per stampare"},
+  mid:{dpi:110,q:.7,t:"Media",d:"110 dpi · da leggere a schermo e stampe semplici"},
+  lo:{dpi:72,q:.55,t:"Forte",d:"72 dpi · solo da guardare a schermo"},
+};
+/* disegna la pagina p su un canvas: con l'alleggerimento usa la sua risoluzione (ed eventualmente il grigio),
+   altrimenti la qualità alta usata per l'oscuramento; rr = rettangoli neri da bruciare */
+async function liteCanvas(S,p,rr,lvKey,grayOpt){
+  const lv=LITE[lvKey||p.lite],gray=grayOpt!==undefined?grayOpt:!!p.gray;
+  const pg=await S.doc.getPage(p.n),rot=(pg.rotate+p.rot)%360,v1=pg.getViewport({scale:1,rotation:rot});
+  const sc=lv?Math.min(lv.dpi/72,3000/Math.max(v1.width,v1.height)):Math.min(2.5,3000/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
+  const c=document.createElement("canvas");c.width=Math.max(1,Math.ceil(v.width));c.height=Math.max(1,Math.ceil(v.height));
+  const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
+  await pg.render({canvasContext:cx,viewport:v}).promise;
+  if(rr&&rr.length){cx.fillStyle="#000";for(const r of rr)cx.fillRect(Math.floor(r.x*c.width)-1,Math.floor(r.y*c.height)-1,Math.ceil(r.w*c.width)+2,Math.ceil(r.h*c.height)+2)}
+  if(lv&&gray){const d=cx.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=(a[i]*77+a[i+1]*150+a[i+2]*29)>>8;a[i]=a[i+1]=a[i+2]=y}cx.putImageData(d,0,0)}
+  return{c,v1};
+}
 /* costruisce un PDF con le pagine del lavoro (tutte, o solo le posizioni in "only") */
 async function buildPdf(only,onProg){
   const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create({updateMetadata:!MD.clean}),cache={};let raster=0;
@@ -436,15 +458,11 @@ async function buildPdf(only,onProg){
     k++;if(onProg)onProg(k+1,tot);if(k%3===2)await new Promise(r=>setTimeout(r));
     if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await tbApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
     const rr=RD.get(p.id);
-    if(rr&&rr.length){
-      /* pagina oscurata: diventa un'immagine con i rettangoli neri «bruciati» dentro */
+    if((rr&&rr.length)||p.lite){
+      /* pagina oscurata o alleggerita: diventa un'immagine (con i rettangoli neri «bruciati» dentro) */
       const S=sources[p.src];if(!S.doc)throw new Error("file non leggibile: "+S.name);
-      const pg=await S.doc.getPage(p.n),rot=(pg.rotate+p.rot)%360,v1=pg.getViewport({scale:1,rotation:rot}),sc=Math.min(2.5,3000/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
-      const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
-      const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
-      await pg.render({canvasContext:cx,viewport:v}).promise;
-      cx.fillStyle="#000";for(const r of rr)cx.fillRect(Math.floor(r.x*c.width)-1,Math.floor(r.y*c.height)-1,Math.ceil(r.w*c.width)+2,Math.ceil(r.h*c.height)+2);
-      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.9)),im=await out.embedJpg(await jb.arrayBuffer());
+      const{c,v1}=await liteCanvas(S,p,rr),lv=LITE[p.lite]||{q:.9};
+      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",lv.q)),im=await out.embedJpg(await jb.arrayBuffer());
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
       await wmApply(np,pi,0);await sigApply(out,np,p,0);await tbApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
     }
@@ -1035,6 +1053,7 @@ function pageSheet(id){
     {i:"T",t:"Scrivi sopra",go:()=>openTb(i)},
     {i:"📖",t:"Leggi ad alta voce",off:p.blank,go:()=>PdfReader.open({idx:[i]})},
     {i:"▮",t:"Oscura",off:p.blank,go:()=>{SEL.clear();SEL.add(id);openRd();SEL.clear();selSync()}},
+    {i:"🪶",t:p.lite?"Alleggerita: cambia":"Alleggerisci",off:p.blank,go:()=>openLite([id])},
     {i:"⇩",t:"Estrai come PDF",go:()=>guard(`Estrai la pagina ${i+1} in un nuovo PDF`,()=>doMerge({idx:[i]}))},
     {i:"☑",t:"Seleziona",go:()=>{selMode=true;SEL.add(id);selAnchor=id;selSync()}},
     {i:"✕",t:"Elimina",hot:true,go:()=>act(id,"del")},
@@ -1123,7 +1142,7 @@ $("#st").onclick=e=>{if(e.target===$("#st"))closeSt()};
 $("#optU").onchange=e=>{S.unsure=e.target.checked;saveS();applyS();toast(S.unsure?"Modalità insicuro attiva: chiederò conferma prima di ogni azione":"Modalità insicuro disattivata")};
 $("#optA").onchange=e=>{S.anim=e.target.checked;saveS();applyS()};
 $("#st").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){S.theme=t.dataset.t;saveS();applyS()}});
-window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pr"))closePr();else if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#lr"))PdfReader.close();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
+window.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const o=id=>!$(id).classList.contains("hide");if(o("#pr"))closePr();else if(o("#lt"))closeLite();else if(o("#pw"))pwDone(null);else if(o("#cf"))closeCf();else if(o("#sheet"))closeSheet();else if(o("#lr"))PdfReader.close();else if(o("#tb"))closeTb();else if(o("#fm"))closeFm();else if(o("#ex"))closeEx();else if(o("#dv"))closeDv();else if(o("#rd"))closeRd();else if(o("#sp"))closeSp();else if(o("#pl"))closePl();else if(o("#st"))closeSt()});
 /* la forma dell'ingranaggio è già scritta in index.html, così appare subito */
 
 /* ---- filigrana ---- */
