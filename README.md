@@ -105,6 +105,8 @@ Aprono l'app in un browser vero e controllano il PDF finale: oscuramento, rotazi
 modalità anonima. Partono da soli su GitHub a ogni modifica (`.github/workflows/test.yml`). Serve anche Python 3, per il server locale.
 
 ## ⚖️ Licenza e Proprietà Intellettuale
+Un progetto di [Ciuchino's Team](https://ciuchinos-team-website.ciuchinosteam.workers.dev/).
+
 Copyright © 2026 Marco Cuzzi (Github: @MarcoCuzzi). Tutti i diritti riservati.
 
 Questo repository è reso pubblico a solo scopo dimostrativo, di studio personale e portfolio.

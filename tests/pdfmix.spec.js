@@ -473,9 +473,10 @@ test("riconosce il testo delle scansioni in inglese e in italiano", async ({ con
 test("gli strumenti per agenti non possono inserire HTML nella pagina", async ({ context }) => {
   const p = await open(context);
   await add(p, "secret");
-  await p.evaluate(() =>
-    pdfmix.call("add_text", { position: 1, text: "<b class=hack>", x: 0.1, y: 0.1, color: 'red"><b class="hack">' })
-  );
+  const text = '<b class="hack">';
+  const rejected = await call(p, "add_text", { position: 1, text, x: 0.1, y: 0.1, color: 'red">' + text });
+  expect(rejected.err).toBe(true);
+  expect((await call(p, "add_text", { position: 1, text, x: 0.1, y: 0.1 })).err).toBe(false);
   await p.click("#tbbtn");
   await expect(p.locator("#tbov .ti")).toHaveCount(1);
   await expect(p.locator(".hack")).toHaveCount(0);
@@ -587,3 +588,145 @@ for (const phone of [false, true])
     expect(d.suggestedFilename()).toBe("unito.pdf");
     await context.close();
   });
+
+/* ---- agenti IA ---- */
+const call = (page, name, args) =>
+  page.evaluate(
+    async ([n, a]) => {
+      const r = await pdfmix.call(n, a);
+      return { err: !!r.isError, text: r.content[0].text };
+    },
+    [name, args]
+  );
+test("agenti: ogni strumento funziona con parametri giusti", async ({ context }) => {
+  const p = await open(context);
+  await add(p, "secret");
+  await add(p, "form");
+  const good = [
+    ["get_state"],
+    ["select_pages", { range: "1-2" }],
+    ["move_page", { from: 3, to: 1 }],
+    ["reorder_pages", { order: [2, 3, 1] }],
+    ["rotate_pages", { positions: [1], direction: "right" }],
+    ["duplicate_page", { position: 1 }],
+    ["insert_blank_page", { after: 0 }],
+    ["delete_pages", { positions: [1] }],
+    ["undo"],
+    ["redo"],
+    ["set_watermark", { enabled: true, text: "BOZZA", mode: "tile" }],
+    ["set_page_numbers", { enabled: true }],
+    ["set_header_footer", { enabled: true, header: "{file}" }],
+    ["get_metadata"],
+    ["set_output_metadata", { clean: true, title: "Prova" }],
+    ["add_text", { position: 1, text: "✓", x: 0.5, y: 0.5 }],
+    ["list_form_fields"],
+    ["fill_form_fields", { values: { nome: "MARIO" } }],
+    ["set_output_name", { name: "risultato" }],
+    ["set_compression", { level: "mid" }],
+    ["lighten_pages", { positions: [2], level: "medium" }],
+    ["merge_and_preview"]
+  ];
+  for (const [n, a] of good) {
+    const r = await call(p, n, a);
+    expect(r.err, n + ": " + r.text).toBe(false);
+  }
+  await p.click("#pback");
+  for (const [n, a, close] of [
+    ["extract_pages", { positions: [1, 2] }, "#pback"],
+    ["split_pdf", { mode: "one" }, "#dvno"],
+    ["export_images", { format: "png" }, "#exno"],
+    ["read_aloud", { action: "open" }, "#lrx"]
+  ]) {
+    const r = await call(p, n, a);
+    expect(r.err, n + ": " + r.text).toBe(false);
+    await p.click(close);
+  }
+  const st = JSON.parse((await call(p, "get_state")).text.replace(/^[^{]*/, ""));
+  expect(st.output_name).toContain("risultato");
+  expect(st.pages.length).toBe(4);
+  const names = await p.evaluate(() => pdfmix.tools.map(t => t.name));
+  const used = new Set([
+    ...good.map(g => g[0]),
+    "extract_pages",
+    "split_pdf",
+    "export_images",
+    "read_aloud",
+    "open_file_picker"
+  ]);
+  expect(names.filter(n => !used.has(n))).toEqual([]);
+});
+test("agenti: parametri sbagliati danno un errore chiaro e non toccano il lavoro", async ({ context }) => {
+  const p = await open(context);
+  await add(p, "secret");
+  const before = await p.evaluate(() => JSON.stringify([pages, undoSteps.length, textBoxes]));
+  const bad = [
+    ["non_esiste", {}],
+    ["constructor", {}],
+    ["move_page", {}],
+    ["move_page", { from: "1", to: 2 }],
+    ["move_page", { from: 1, to: 99 }],
+    ["move_page", { from: 1.5, to: 1 }],
+    ["move_page", { from: 1, to: 2, extra: 1 }],
+    ["reorder_pages", { order: [1, 1] }],
+    ["reorder_pages", { order: "2,1" }],
+    ["rotate_pages", { positions: [1], direction: "su" }],
+    ["rotate_pages", { positions: [null], direction: "left" }],
+    ["delete_pages", { positions: [0] }],
+    ["add_text", { position: 1, text: "", x: 0, y: 0 }],
+    ["add_text", { position: 1, text: "a", x: 5, y: 0 }],
+    ["add_text", { position: 1, text: "a", x: 0.1, y: 0.1, color: "red" }],
+    ["set_watermark", { enabled: "si" }],
+    ["set_compression", { level: "boh" }],
+    ["fill_form_fields", { values: [] }],
+    ["set_output_name", { name: "x".repeat(5000) }],
+    ["get_state", []],
+    ["get_state", "ciao"]
+  ];
+  for (const [n, a] of bad) {
+    const r = await call(p, n, a);
+    expect(r.err, n + JSON.stringify(a).slice(0, 80) + " → " + r.text).toBe(true);
+    expect(r.text.length).toBeGreaterThan(12);
+  }
+  expect(await p.evaluate(() => JSON.stringify([pages, undoSteps.length, textBoxes]))).toBe(before);
+});
+test("agenti: strumenti registrati con WebMCP nel browser", async ({ playwright }) => {
+  const exe = process.env.CHROMIUM_PATH,
+    b = await playwright.chromium.launch({
+      ...(exe ? { executablePath: exe } : {}),
+      args: ["--enable-features=WebMCP,WebMCPTesting", "--enable-blink-features=WebMCP"]
+    });
+  const p = await b.newPage();
+  await p.goto("http://127.0.0.1:8123/index.html");
+  const has = await p.evaluate(() => !!document.modelContext);
+  if (!has) {
+    await b.close();
+    test.skip(true, "questo browser non ha WebMCP");
+  }
+  if (await p.locator("#pbnOk").isVisible()) await p.click("#pbnOk");
+  await add(p, "secret");
+  const r = await p.evaluate(async () => {
+    const mc = document.modelContext,
+      ts = await mc.getTools(),
+      f = n => ts.find(t => t.name === n),
+      run = async (n, a) => {
+        const o = await mc.executeTool(f(n), a);
+        return typeof o === "string" ? o : JSON.stringify(o);
+      };
+    return {
+      n: ts.length,
+      ann: f("get_state").annotations,
+      state: await run("get_state", {}),
+      dup: await run("duplicate_page", { position: 1 }),
+      bad: await run("duplicate_page", { position: "x" }),
+      pages: pages.length
+    };
+  });
+  expect(r.n).toBe(27);
+  expect(r.ann.readOnlyHint).toBe(true);
+  expect(r.ann.untrustedContentHint).toBe(true);
+  expect(r.state).toContain("secret.pdf");
+  expect(r.dup).toContain("duplicata");
+  expect(r.bad).toContain("Errore");
+  expect(r.pages).toBe(3);
+  await b.close();
+});

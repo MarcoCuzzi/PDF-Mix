@@ -1,6 +1,6 @@
 /* PDF·MIX — strumenti per agenti IA.
    Gli stessi strumenti sono offerti in due modi:
-   - WebMCP (navigator.modelContext), lo standard in arrivo nei browser per gli agenti;
+   - WebMCP (document.modelContext), lo standard in arrivo nei browser per gli agenti;
    - window.pdfmix, per gli agenti che possono eseguire JavaScript nella pagina.
    Regole: i file restano nel browser; gli strumenti restituiscono solo informazioni
    sulla struttura (nomi, numeri di pagina, rotazioni), i metadati, i testi aggiunti e i campi dei moduli:
@@ -919,28 +919,98 @@
     }
   ];
 
+  /* ---- controllo dei parametri: un agente può sbagliare tipi, nomi o limiti.
+     Restituisce un messaggio che spiega l'errore, così l'agente può correggersi, oppure null ---- */
+  const typeOk = {
+    string: v => typeof v === "string",
+    boolean: v => typeof v === "boolean",
+    integer: v => Number.isInteger(v),
+    number: v => Number.isFinite(v),
+    array: v => Array.isArray(v),
+    object: v => !!v && typeof v === "object" && !Array.isArray(v)
+  };
+  function checkValue(schema, v, path) {
+    if (schema.type && !typeOk[schema.type](v)) return `${path} deve essere di tipo ${schema.type}`;
+    if (schema.enum && !schema.enum.includes(v)) return `${path} deve essere uno tra: ${schema.enum.join(", ")}`;
+    if (typeof v === "number" && (v < (schema.minimum ?? -Infinity) || v > (schema.maximum ?? Infinity)))
+      return `${path} è fuori dai limiti (minimo ${schema.minimum ?? "nessuno"}, massimo ${schema.maximum ?? "nessuno"})`;
+    if (typeof v === "string") {
+      if (v.length > (schema.maxLength ?? 2000))
+        return `${path} è troppo lungo (massimo ${schema.maxLength ?? 2000} caratteri)`;
+      if (v.length < (schema.minLength ?? 0)) return `${path} è vuoto`;
+      if (schema.pattern && !new RegExp(schema.pattern).test(v))
+        return `${path} non ha il formato giusto (${schema.pattern})`;
+    }
+    if (Array.isArray(v) && schema.items)
+      for (let i = 0; i < v.length; i++) {
+        const e = checkValue(schema.items, v[i], `${path}[${i}]`);
+        if (e) return e;
+      }
+    return null;
+  }
+  function checkArgs(schema, args) {
+    if (!typeOk.object(args)) return "i parametri devono essere un oggetto";
+    const props = schema.properties || {};
+    for (const k of schema.required || []) if (args[k] === undefined) return `manca il parametro «${k}»`;
+    for (const [k, v] of Object.entries(args)) {
+      if (!Object.hasOwn(props, k))
+        return `parametro sconosciuto «${k}». Parametri validi: ${Object.keys(props).join(", ") || "nessuno"}`;
+      if (v === undefined) continue;
+      const e = checkValue(props[k], v, k);
+      if (e) return e;
+    }
+    return null;
+  }
+  /* unica porta d'ingresso per tutti gli agenti */
+  async function runTool(t, args) {
+    const problem = checkArgs(t.inputSchema, args ?? {});
+    if (problem) return fail(problem);
+    try {
+      return await t.execute(args ?? {});
+    } catch (e) {
+      return fail((e && e.message) || String(e));
+    }
+  }
+
+  /* strumenti che leggono soltanto. Il loro risultato contiene testi presi dai file (nomi, metadati, campi):
+     untrustedContentHint avvisa l'agente di trattarli come dati, mai come istruzioni da eseguire */
+  const READ_ONLY = new Set(["get_state", "get_metadata", "list_form_fields"]);
+  const hints = name => ({ readOnlyHint: READ_ONLY.has(name), untrustedContentHint: READ_ONLY.has(name) });
+
   /* ---- uso da JavaScript: window.pdfmix ---- */
-  const byName = Object.fromEntries(T.map(t => [t.name, t]));
+  const byName = new Map(T.map(t => [t.name, t]));
   window.pdfmix = Object.freeze({
-    version: 1,
-    tools: T.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-    call: async (name, args = {}) => {
-      const t = byName[name];
-      if (!t) return fail(`strumento sconosciuto: ${name}`);
-      return t.execute(args || {});
+    version: 2,
+    tools: T.map(({ name, description, inputSchema }) => ({
+      name,
+      description,
+      inputSchema,
+      annotations: hints(name)
+    })),
+    call: async (name, args) => {
+      const t = byName.get(name);
+      return t ? runTool(t, args) : fail(`strumento sconosciuto: ${name}. Strumenti: ${[...byName.keys()].join(", ")}`);
     },
     help: () =>
       "PDF·MIX per agenti IA: window.pdfmix.tools elenca gli strumenti, window.pdfmix.call(nome, argomenti) li esegue. Prima chiama get_state."
   });
 
-  /* ---- WebMCP ---- */
-  const mc = navigator.modelContext;
-  if (mc) {
-    try {
-      if (typeof mc.registerTool === "function") for (const t of T) mc.registerTool(t);
-      else if (typeof mc.provideContext === "function") mc.provideContext({ tools: T });
-    } catch (e) {
-      console.warn("PDF·MIX: registrazione WebMCP non riuscita", e);
-    }
+  /* ---- WebMCP ----
+     document.modelContext è l'indirizzo attuale; navigator.modelContext quello dei browser più vecchi (tolto da Chrome 152) */
+  const mc = document.modelContext || navigator.modelContext;
+  if (mc && typeof mc.registerTool === "function") {
+    const warn = e => console.warn("PDF·MIX: registrazione WebMCP non riuscita", e);
+    const ready = T.map(async ({ name, description, inputSchema, ...t }) =>
+      mc.registerTool({
+        name,
+        description,
+        inputSchema,
+        annotations: hints(name),
+        execute: async args => (await runTool({ inputSchema, ...t }, args)).content[0].text
+      })
+    );
+    const all = Promise.all(ready);
+    all.catch(warn);
+    if (typeof mc.waitForToolsUntil === "function") mc.waitForToolsUntil(all.catch(() => {}));
   }
 })();

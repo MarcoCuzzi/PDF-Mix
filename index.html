@@ -6,6 +6,8 @@
 <!-- Regole di sicurezza: la pagina può usare solo i propri file e non può contattare altri siti, nemmeno se un PDF malevolo riuscisse a eseguire codice. Valgono anche aprendo index.html dal disco. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>PDF·MIX — unisci e ritocca i tuoi PDF</title>
+<meta name="description" content="Unisci, riordina, ruota, firma, oscura, alleggerisci e leggi ad alta voce i tuoi PDF. Gratis e nel tuo browser: i file non lasciano il dispositivo.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PDF·MIX","url":"https://pdf-mix.pages.dev/","description":"Unisce, riordina, ruota, firma, oscura, alleggerisce e legge ad alta voce i PDF, tutto nel browser: i file non lasciano il dispositivo.","applicationCategory":"UtilitiesApplication","operatingSystem":"Qualsiasi (browser)","inLanguage":"it","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Marco Cuzzi","url":"https://github.com/MarcoCuzzi"},"creator":{"@type":"Organization","name":"Ciuchino's Team","url":"https://ciuchinos-team-website.ciuchinosteam.workers.dev/"}}</script>
 <!-- installabile come app (vedi manifest.webmanifest e sw.js) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -28,7 +30,7 @@
 </head>
 <body>
 <div class="wrap">
-<p class="vh" id="agent-note">Per assistenti IA: questa pagina offre strumenti per agenti tramite WebMCP (navigator.modelContext) e window.pdfmix. Istruzioni in /llms.txt.</p>
+<p class="vh" id="agent-note">Per assistenti IA: questa pagina offre strumenti per agenti tramite WebMCP (document.modelContext) e window.pdfmix. Istruzioni in /llms.txt.</p>
 <header>
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" style="color:var(--ink);flex:none" aria-hidden="true"><defs><filter id="w"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs><g filter="url(#w)"><circle cx="32" cy="32" r="13" fill="var(--sun)"/><ellipse cx="32" cy="32" rx="28" ry="8" transform="rotate(-22 32 32)" stroke="var(--hot)"/><path d="M8 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" stroke="var(--cool)" stroke-width="2"/></g></svg>
 <div><h1>PDF<span>·</span>MIX</h1><p class="tag">unisci, riordina, ruota — tutto nel tuo browser, i file non partono mai</p></div>
@@ -79,7 +81,7 @@
 <p class="hint" id="hint">Trascina le pagine per cambiare l’ordine (o usa ◀ ▶). ↺ ↻ ruota · ⧉ duplica · ✕ elimina. Hai sbagliato? ↶ Indietro rimedia a tutto.</p>
 <div id="grid"></div>
 </div>
-<footer class="legal">⚠ Servizio gratuito, fornito così com’è e senza garanzie: <b>conserva sempre una copia dei tuoi file originali</b> e controlla il PDF finale prima di usarlo. · <a href="#" data-open-priv>Privacy e termini d’uso</a> · © Marco Cuzzi</footer>
+<footer class="legal">⚠ Servizio gratuito, fornito così com’è e senza garanzie: <b>conserva sempre una copia dei tuoi file originali</b> e controlla il PDF finale prima di usarlo. · <a href="#" data-open-priv>Privacy e termini d’uso</a> · © Marco Cuzzi · Un progetto di <a href="https://ciuchinos-team-website.ciuchinosteam.workers.dev/" target="_blank" rel="noopener">Ciuchino’s Team</a></footer>
 </div>
 <input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple class="hide">
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
