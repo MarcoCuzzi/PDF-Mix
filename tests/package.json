@@ -2,6 +2,13 @@
   "name": "pdf-mix-tests",
   "private": true,
   "description": "Test automatici di PDF·MIX (l'app non ha bisogno di installare niente: servono solo qui)",
-  "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.63.0" }
+  "scripts": {
+    "test": "playwright test",
+    "format": "prettier --write .. --config ../.prettierrc.json --ignore-path ../.prettierignore",
+    "format:check": "prettier --check .. --config ../.prettierrc.json --ignore-path ../.prettierignore"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.6.2"
+  }
 }

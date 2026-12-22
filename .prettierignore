@@ -1,0 +1,10 @@
+lib/
+ocr/
+fonts/
+icons/
+node_modules/
+tests/test-results/
+*.html
+*.md
+*.yml
+manifest.webmanifest

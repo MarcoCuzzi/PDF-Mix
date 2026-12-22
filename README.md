@@ -58,7 +58,8 @@ js/app/             codice dell'app, un file per argomento, caricati in quest'or
   redact.js         «Oscura»: rettangoli neri
   export-images.js  esportazione delle pagine come immagini
   text.js           «Testo»: scritte sulle pagine
-  forms.js          campi dei moduli e password dei PDF protetti
+  forms.js          campi dei moduli
+  password.js       PDF protetti da password
   autosave.js       salvataggio del lavoro sul dispositivo e modalità anonima
   ui.js             differenze telefono/computer, menu, installazione come app
   settings.js       impostazioni, conferme, informativa e avvisi
@@ -72,7 +73,7 @@ js/ocr-worker.js    riconoscimento del testo (OCR) in un worker, o nella pagina 
 ocr/                Tesseract (WebAssembly) e modelli italiano e inglese, scaricati solo al primo uso
 js/agent.js         strumenti per agenti IA (WebMCP e window.pdfmix)
 llms.txt            istruzioni per gli agenti IA
-lib/                librerie: pdf-lib e pdf.js (3.11.174, con il suo worker)
+lib/                librerie: pdf-lib (e una variante per i PDF protetti, caricata solo se serve) e pdf.js (3.11.174, con il suo worker)
 fonts/              font Caveat e Space Mono (woff2) e relative licenze OFL
 _headers            cache lunga su Cloudflare Pages per librerie e font
 manifest.webmanifest e sw.js   app installabile (PWA) e funzionamento senza internet

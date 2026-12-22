@@ -1,4 +1,6 @@
 /* PDF·MIX — avvio: si carica per ultimo tra i file dell'app */
-loadSignatures();renderSigs();
+loadSignatures();
+renderSigs();
 applySettings();
-syncAutosaveUi();startAutosave();
+syncAutosaveUi();
+startAutosave();

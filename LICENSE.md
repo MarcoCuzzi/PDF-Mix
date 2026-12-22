@@ -18,6 +18,7 @@ Salvo ove diversamente specificato, l'intero codice sorgente di questa applicazi
 Questo software incorpora e include componenti open source di terze parti, distribuite sotto le rispettive licenze:
 
 * **pdf-lib** — Licenza MIT  
+* **@cantoo/pdf-lib** 2.11.1 (variante di pdf-lib, usata solo per aprire i PDF protetti da password) — Licenza MIT  
   *Copyright (c) 2019 Andrew Dillon*
 * **PDF.js** (versione 3.11.174, file `lib/pdf-*.min.js` e `lib/pdf.worker-*.min.js`) — Licenza Apache 2.0  
   *Copyright (c) 2023 Mozilla Foundation*
