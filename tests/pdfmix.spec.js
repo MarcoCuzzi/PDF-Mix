@@ -709,7 +709,8 @@ test("agenti: strumenti registrati con WebMCP nel browser", async ({ playwright 
       ts = await mc.getTools(),
       f = n => ts.find(t => t.name === n),
       run = async (n, a) => {
-        const o = await mc.executeTool(f(n), a);
+        /* i browser più vecchi vogliono i parametri come testo JSON */
+        const o = await mc.executeTool(f(n), a).catch(() => mc.executeTool(f(n), JSON.stringify(a)));
         return typeof o === "string" ? o : JSON.stringify(o);
       };
     return {
