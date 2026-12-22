@@ -1,0 +1,6 @@
+# a capo uniformi (LF) nel codice; librerie e file binari non si toccano
+* text=auto eol=lf
+lib/** -text
+ocr/** -text
+*.woff2 binary
+*.png binary
