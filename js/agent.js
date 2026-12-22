@@ -138,7 +138,7 @@ const T=[
  inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1},text:{type:"string",minLength:1,maxLength:200},x:{type:"number",minimum:0,maximum:1},y:{type:"number",minimum:0,maximum:1},size:{type:"integer",minimum:6,maximum:40},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["position","text","x","y"]},
  execute:async(a)=>{try{needPages();const i=pos(a.position),t=a.text==="today"?new Date().toLocaleDateString("it-IT"):String(a.text??"").slice(0,200),f=v=>Math.min(1,Math.max(0,+v||0)),size=Math.min(40,Math.max(6,+a.size||12)),color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:"#111111";
   if(!t.trim())throw new Error("testo vuoto");
-  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{TB.push({id:++tbUid,pid:pages[i].id,x:f(a.x),y:f(a.y),t,size,color});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
+  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{commit();TB.push({id:++tbUid,pid:pages[i].id,o:pages[i].rot,x:f(a.x),y:f(a.y),t,size,color});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
 
 {name:"list_form_fields",
  description:"List the fillable form fields in the loaded PDFs: file, field name, type (text, checkbox, choice, radio), current value, options, read-only. Use it before fill_form_fields. Ask the user for the values: do not invent personal data.",
@@ -152,14 +152,14 @@ const T=[
   const done=[],miss=[];
   const targets=sources.map((S,si)=>({S,si,fs:fieldsOf(si)})).filter(x=>x.fs.length&&(!a.file||x.S.name===a.file));
   if(!targets.length)return fail(a.file?`nessun modulo nel file «${a.file}»`:"nessun modulo compilabile nei file aggiunti");
-  return run(`Compila ${Object.keys(a.values||{}).length} campi del modulo`,()=>{
+  return run(`Compila ${Object.keys(a.values||{}).length} campi del modulo`,()=>{if($("#fm").classList.contains("hide"))commit();
    for(const[name,v]of Object.entries(a.values||{})){let hit=false;
     for(const t of targets){const f=t.fs.find(x=>x.name===name);if(!f||f.readOnly)continue;
      if((f.type==="choice"||f.type==="radio")&&v!==""&&!f.options.includes(String(v)))continue;
      setField(t.si,name,f.type==="checkbox"?!!v:String(v));hit=true}
     (hit?done:miss).push(name)}
    if(typeof a.flatten==="boolean")FM.mode=a.flatten?"flat":"edit";
-   if(!$("#fm").classList.contains("hide"))fmRender()},
+   if(!$("#fm").classList.contains("hide"))fmRender();render()},
    "Campi compilati.",()=>({compilati:done,non_trovati_o_non_validi:miss,nel_pdf_finale:FM.mode==="flat"?"fissati":"compilabili"}))}},
 
 {name:"set_output_name",
