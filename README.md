@@ -46,7 +46,25 @@ index.html          pagina e struttura dell'interfaccia
 css/style.css       stile comune (temi chiaro/scuro, font, componenti)
 css/phone.css       solo telefono (fino a 700 px): barra in basso, menu che salgono dal basso
 css/desktop.css     solo computer (oltre 700 px): tutta la larghezza, anteprima grande, impostazioni laterali
-js/app.js           codice dell'app
+js/app/             codice dell'app, un file per argomento, caricati in quest'ordine:
+  state.js          stato condiviso (file, pagine, selezione) e funzioni di base
+  import.js         aggiunta di PDF, immagini e foto
+  pages.js          miniature e griglia delle pagine, Indietro/Avanti, azioni e selezione
+  drag.js           trascinamento con mouse e tocco, scelta dei file, scorciatoie
+  preview.js        anteprima del PDF finale e compressione delle foto
+  build.js          creazione del PDF finale
+  split.js          «Dividi» e creazione dello zip
+  labels.js         numeri di pagina, intestazione, opzioni delle foto e metadati
+  redact.js         «Oscura»: rettangoli neri
+  export-images.js  esportazione delle pagine come immagini
+  text.js           «Testo»: scritte sulle pagine
+  forms.js          campi dei moduli e password dei PDF protetti
+  autosave.js       salvataggio del lavoro sul dispositivo e modalità anonima
+  ui.js             differenze telefono/computer, menu, installazione come app
+  settings.js       impostazioni, conferme, informativa e avvisi
+  watermark.js      filigrana
+  signatures.js     firme: creazione e posizionamento
+  start.js          avvio: si carica per ultimo tra i file dell'app
 js/early.js         tema e modalità anonima applicati prima che la pagina si disegni
 js/reader.js        «📖 Leggi»: testo delle pagine e lettura ad alta voce
 js/lite.js          «🪶 Alleggerisci»: peso di ogni pagina e conversione in immagini leggere
@@ -71,7 +89,7 @@ Per questo pdf.js resta alla 3.11.174 (le versioni nuove richiedono moduli JavaS
 la falla CVE-2024-4367 è chiusa con `isEvalSupported:false`, e una Content-Security-Policy nella pagina impedisce
 `eval` e qualsiasi collegamento verso altri siti, anche aprendo il file dal disco.
 Per aggiornare pdf.js cambia il numero di versione nel nome dei file in `lib/`
-e nei riferimenti in `index.html` e `js/app.js`, così i browser scaricano la versione nuova.
+e nei riferimenti in `index.html` e `js/app/state.js`, così i browser scaricano la versione nuova.
 
 ## 🧪 Test
 

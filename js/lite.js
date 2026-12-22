@@ -1,8 +1,8 @@
 /* 🪶 Alleggerisci pagine
    Misura quanto pesa ogni pagina, stima quanto peserà trasformata in immagine leggera
    e lascia scegliere quali alleggerire. La scelta resta sulla pagina (p.lite = livello, p.gray = grigio):
-   la conversione vera avviene in buildPdf (app.js), con liteCanvas.
-   Usa le variabili di app.js: pages, sources, SEL, LITE, liteCanvas, commit, render, toast, kb, esc, $. */
+   la conversione vera avviene in buildPdf (js/app/build.js), con liteCanvas.
+   Usa le variabili di js/app/: pages, sources, selection, LITE_LEVELS, liteCanvas, commit, render, toast, formatSize, escapeHtml, $. */
 (()=>{
 const LT={ids:[],on:new Set(),lv:"mid",gray:false,run:0,explicit:false};
 const OSZ=new Map(),ESZ=new Map();          /* cache: peso originale per pagina del file, stima per pagina+livello */
@@ -23,21 +23,21 @@ async function origSize(p){
 async function liteSize(p,lv,gray){
   const k=`${p.src}:${p.n}:${p.rot}:${lv}:${gray?1:0}`;if(ESZ.has(k))return ESZ.get(k);
   const S=sources[p.src];let n=null;
-  try{if(S.doc){const{c}=await liteCanvas(S.doc,p,rdRects(p),lv,gray);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",LITE[lv].q));n=b.size+700;c.width=c.height=0}}catch(e){}
+  try{if(S.doc){const{c}=await liteCanvas(S.doc,p,redactRects(p),lv,gray);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",LITE_LEVELS[lv].q));n=b.size+700;c.width=c.height=0}}catch(e){}
   ESZ.set(k,n);return n;
 }
 
 function rowHTML(id){
   const p=byId(id),i=pages.indexOf(p),o=OSZ.get(p.src+":"+p.n),e=ESZ.get(`${p.src}:${p.n}:${p.rot}:${LT.lv}:${LT.gray?1:0}`);
   const on=LT.on.has(id),bad=on&&o&&e&&e>=o*.9;
-  return `<label class="ltr${on?" on":""}${heavy(o)?" heavy":""}" data-id="${id}"><input type="checkbox"${on?" checked":""}><b>p. ${i+1}</b><span class="ltsrc">${esc(sources[p.src].name)} · p.${p.n}</span><span class="ltw">${o==null?"…":kb(o)}</span><span class="lte">${!on?"":e==null?"→ …":bad?`→ ${kb(e)} <em>non conviene</em>`:`→ <b>${kb(e)}</b>`}</span></label>`;
+  return `<label class="ltr${on?" on":""}${heavy(o)?" heavy":""}" data-id="${id}"><input type="checkbox"${on?" checked":""}><b>p. ${i+1}</b><span class="ltsrc">${escapeHtml(sources[p.src].name)} · p.${p.n}</span><span class="ltw">${o==null?"…":formatSize(o)}</span><span class="lte">${!on?"":e==null?"→ …":bad?`→ ${formatSize(e)} <em>non conviene</em>`:`→ <b>${formatSize(e)}</b>`}</span></label>`;
 }
 let MED=0;
 const heavy=o=>o!=null&&o>=300*1024&&o>=MED*1.5;
 function sumSync(){
   let a=0,b=0,n=0,miss=false;
   for(const id of LT.on){const p=byId(id);if(!p)continue;n++;const o=OSZ.get(p.src+":"+p.n),e=ESZ.get(`${p.src}:${p.n}:${p.rot}:${LT.lv}:${LT.gray?1:0}`);if(o==null||e==null){miss=true;continue}a+=o;b+=Math.min(o,e)}
-  $("#ltSum").innerHTML=!n?"Nessuna pagina scelta":`${n} pagin${n===1?"a":"e"} scelt${n===1?"a":"e"}`+(a?` · circa ${kb(a)} → <b>${kb(b)}</b>`:"")+(miss?" · calcolo…":"");
+  $("#ltSum").innerHTML=!n?"Nessuna pagina scelta":`${n} pagin${n===1?"a":"e"} scelt${n===1?"a":"e"}`+(a?` · circa ${formatSize(a)} → <b>${formatSize(b)}</b>`:"")+(miss?" · calcolo…":"");
   $("#ltGo").disabled=!n&&!LT.ids.some(id=>byId(id)&&byId(id).lite);
   $("#ltGo").textContent=n?`🪶 Alleggerisci ${n} pagin${n===1?"a":"e"}`:"🪶 Applica";
 }
@@ -57,7 +57,7 @@ async function measure(){
 }
 
 function lvDraw(){
-  $("#ltLv").innerHTML=Object.entries(LITE).map(([k,v])=>`<label class="ltl${LT.lv===k?" on":""}"><input type="radio" name="ltlv" value="${k}"${LT.lv===k?" checked":""}><b>${v.t}</b><small>${v.d}</small></label>`).join("");
+  $("#ltLv").innerHTML=Object.entries(LITE_LEVELS).map(([k,v])=>`<label class="ltl${LT.lv===k?" on":""}"><input type="radio" name="ltlv" value="${k}"${LT.lv===k?" checked":""}><b>${v.t}</b><small>${v.d}</small></label>`).join("");
   $("#ltGray").checked=LT.gray;
 }
 /* apre il pannello per le pagine indicate (id); senza pagine: tutte, e propone da sole le più pesanti */
@@ -82,10 +82,10 @@ function apply(clear){
   pages=pages.map(p=>{if(!scope.has(p.id))return p;const q={...p};if(!clear&&LT.on.has(p.id)){q.lite=LT.lv;q.gray=LT.gray}else{delete q.lite;delete q.gray}return q});
   render();
   const n=clear?ch.length:LT.on.size;
-  toast(clear||!LT.on.size?`Alleggerimento tolto da ${ch.length} pagin${ch.length===1?"a":"e"}. ↶ Indietro per annullare`:`🪶 ${n} pagin${n===1?"a":"e"} alleggerit${n===1?"a":"e"} (${LITE[LT.lv].t.toLowerCase()}${LT.gray?", in grigio":""}): il peso finale lo vedi nell’anteprima`);
+  toast(clear||!LT.on.size?`Alleggerimento tolto da ${ch.length} pagin${ch.length===1?"a":"e"}. ↶ Indietro per annullare`:`🪶 ${n} pagin${n===1?"a":"e"} alleggerit${n===1?"a":"e"} (${LITE_LEVELS[LT.lv].t.toLowerCase()}${LT.gray?", in grigio":""}): il peso finale lo vedi nell’anteprima`);
 }
 
-$("#ltbtn").onclick=()=>openLite(SEL.size?pages.filter(p=>SEL.has(p.id)).map(p=>p.id):null);
+$("#ltbtn").onclick=()=>openLite(selection.size?pages.filter(p=>selection.has(p.id)).map(p=>p.id):null);
 $("#ltx").onclick=closeLite;
 $("#lt").addEventListener("click",e=>{if(e.target===$("#lt"))closeLite()});
 $("#ltLv").addEventListener("change",e=>{LT.lv=e.target.value;lvDraw();rowsDraw();measure()});

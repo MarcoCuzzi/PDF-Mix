@@ -7,7 +7,7 @@
 
 /* barra in alto divisa in gruppi */
 #bar .sp{display:none}
-/* nome del file e «Unisci e scarica» in alto a destra (li sposta js/app.js, placeEnd) */
+/* nome del file e «Unisci e scarica» in alto a destra (li sposta js/app/ui.js, placeEnd) */
 header .endgrp{display:flex;align-items:center;gap:10px;margin-left:auto}
 header .endgrp~.hbtns{margin-left:14px}
 html:not(.has-pages) header .endgrp{display:none}

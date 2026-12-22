@@ -59,7 +59,7 @@ const look=(page,color,turn=0)=>page.evaluate(async([color,turn])=>{
   return out;
 },[color,turn]);
 const count=async(page,color)=>(await look(page,color)).map(p=>p.n);
-const act=(page,a,i=0)=>page.evaluate(([a,i])=>doAct(pages[i].id,a),[a,i]);
+const act=(page,a,i=0)=>page.evaluate(([a,i])=>pageAction(pages[i].id,a),[a,i]);
 async function drag(page,sel,x0,y0,x1,y1){
   const b=await page.locator(sel).boundingBox();
   await page.mouse.move(b.x+b.width*x0,b.y+b.height*y0);await page.mouse.down();
@@ -67,7 +67,7 @@ async function drag(page,sel,x0,y0,x1,y1){
 }
 /* oscura il blocco rosso della prima pagina, con il mouse */
 async function redact(page){await page.click("#rdbtn");await page.waitForTimeout(300);await drag(page,"#rdov",.08,.05,.48,.14);await page.click("#rdx")}
-const addSign=page=>page.evaluate(()=>{const c=document.createElement("canvas");c.width=200;c.height=100;const x=c.getContext("2d");x.fillStyle="#00b400";x.fillRect(0,0,200,100);SIG.list.push({id:"t",cv:c,ar:2,url:c.toDataURL()});renderSigs()});
+const addSign=page=>page.evaluate(()=>{const c=document.createElement("canvas");c.width=200;c.height=100;const x=c.getContext("2d");x.fillStyle="#00b400";x.fillRect(0,0,200,100);signatures.list.push({id:"t",cv:c,ar:2,url:c.toDataURL()});renderSigs()});
 const close=(a,b)=>{expect(Math.abs(a.x-b.x)).toBeLessThan(.012);expect(Math.abs(a.y-b.y)).toBeLessThan(.012)};
 const undo=page=>page.evaluate(()=>undo());
 
@@ -92,7 +92,7 @@ test.describe("testi e firme",()=>{
   for(const lite of[false,true])test("seguono il foglio quando ruota"+(lite?" (pagina alleggerita)":""),async({context})=>{
     const p=await open(context);await add(p,"form");await addSign(p);
     if(lite)await p.evaluate(()=>{pages[0]={...pages[0],lite:"hi"};render()});
-    await p.evaluate(()=>{SIG.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});TB.push({id:++tbUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
+    await p.evaluate(()=>{signatures.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});textBoxes.push({id:++textBoxUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
     const s0=(await look(p,"green"))[0],t0=(await look(p,"red"))[0];expect(s0.n).toBeGreaterThan(5000);expect(t0.n).toBeGreaterThan(300);
     for(let i=1;i<4;i++){
       await act(p,"cw");
@@ -102,10 +102,10 @@ test.describe("testi e firme",()=>{
   });
   test("l'editor mostra e sposta la firma dove finisce nel PDF, anche a pagina girata",async({context})=>{
     const p=await open(context);await add(p,"form");await addSign(p);
-    await p.evaluate(()=>{SIG.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});TB.push({id:++tbUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
+    await p.evaluate(()=>{signatures.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});textBoxes.push({id:++textBoxUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
     await act(p,"cw");
     const mid=async(ov,el)=>{const o=await p.locator(ov).boundingBox(),b=await p.locator(el).boundingBox();return{x:(b.x+b.width/2-o.x)/o.width,y:(b.y+b.height/2-o.y)/o.height,w:b.width/o.width}};
-    await p.evaluate(()=>openPl());await p.waitForTimeout(400);
+    await p.evaluate(()=>openSignatureEditor());await p.waitForTimeout(400);
     close(await mid("#plov",".sgi img"),(await look(p,"green"))[0]);
     const m=await mid("#plov",".sgi img");await drag(p,"#plov",m.x,m.y,.5,.4);
     const m2=await mid("#plov",".sgi img");close(m2,{x:.5,y:.4});close(m2,(await look(p,"green"))[0]);await p.click("#plx");
@@ -118,10 +118,10 @@ test.describe("testi e firme",()=>{
 test.describe("Indietro",()=>{
   test("annulla e ripristina oscuramento, testo, firma e modulo",async({context})=>{
     const p=await open(context);await add(p,"secret");await add(p,"form");await addSign(p);
-    const st=()=>p.evaluate(()=>[[...RD.values()].flat().length,TB.length,SIG.items.length,(FV.get(1)||new Map()).get("nome")||""]);
+    const st=()=>p.evaluate(()=>[[...redactions.values()].flat().length,textBoxes.length,signatures.items.length,(formValues.get(1)||new Map()).get("nome")||""]);
     await redact(p);
     await p.click("#tbbtn");await p.fill("#tbIn","ciao");await p.click("#tbAdd");await p.click("#tbx");
-    await p.evaluate(()=>openPl());await p.click("#plsig [data-sid]");await p.click("#plx");
+    await p.evaluate(()=>openSignatureEditor());await p.click("#plsig [data-sid]");await p.click("#plx");
     await p.click("#fmbtn");await p.fill("#fmlist input[type=text]","MARIO");await p.click("#fmx");
     expect(await st()).toEqual([1,1,1,"MARIO"]);
     await undo(p);expect(await st()).toEqual([1,1,1,""]);
@@ -131,9 +131,9 @@ test.describe("Indietro",()=>{
     for(let i=0;i<4;i++)await p.evaluate(()=>redo());expect(await st()).toEqual([1,1,1,"MARIO"]);
   });
   test("aprire e chiudere una finestra senza cambiare niente non aggiunge passi",async({context})=>{
-    const p=await open(context);await add(p,"secret");const n=await p.evaluate(()=>hist.length);
+    const p=await open(context);await add(p,"secret");const n=await p.evaluate(()=>undoSteps.length);
     await p.click("#rdbtn");await p.click("#rdx");await p.click("#tbbtn");await p.click("#tbx");
-    expect(await p.evaluate(()=>hist.length)).toBe(n);
+    expect(await p.evaluate(()=>undoSteps.length)).toBe(n);
   });
 });
 
@@ -145,7 +145,7 @@ test.describe("PDF finale",()=>{
   });
   test("modificare le pagine durante la creazione non cambia il risultato",async({context})=>{
     const p=await open(context);await add(p,"secret");
-    expect(await p.evaluate(async()=>{for(let i=0;i<4;i++)pages.push(...pages.map(q=>({...q,id:++uid})));const r=buildPdf();setTimeout(()=>pages.splice(0,3),5);return(await r).count})).toBe(32);
+    expect(await p.evaluate(async()=>{for(let i=0;i<4;i++)pages.push(...pages.map(q=>({...q,id:++lastUid})));const r=buildPdf();setTimeout(()=>pages.splice(0,3),5);return(await r).count})).toBe(32);
   });
   test("«Dividi» rispetta il peso scelto",async({context})=>{
     const p=await open(context);await add(p,"photo");const size=async lv=>{
@@ -164,16 +164,16 @@ test.describe("salvataggio sul dispositivo",()=>{
   });
   test("dopo «Svuota» il vecchio file non torna su disco",async({context})=>{
     const p=await open(context);await add(p,"secret");await p.waitForTimeout(600);await p.click("#clear");await p.waitForTimeout(600);await add(p,"form");
-    await expect.poll(()=>p.evaluate(async()=>(await IDB.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["form.pdf"]);
+    await expect.poll(()=>p.evaluate(async()=>(await database.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["form.pdf"]);
   });
   test("due schede non si sovrascrivono",async({context})=>{
     const a=await open(context);await add(a,"secret");await a.waitForTimeout(600);
     const b=await open(context);await expect(b.locator("#asTag")).toContainText("non salvato");await add(b,"form");await b.waitForTimeout(600);
-    expect(await a.evaluate(async()=>(await IDB.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["secret.pdf"]);
+    expect(await a.evaluate(async()=>(await database.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["secret.pdf"]);
   });
   test("in modalità anonima non resta niente, nemmeno le firme",async({context})=>{
-    const p=await open(context);await p.click("#anon");await add(p,"secret");await addSign(p);await p.evaluate(()=>sigPersist());await p.waitForTimeout(600);
-    expect(await p.evaluate(async()=>[(await IDB.run("files","readonly",s=>s.getAll())).length,localStorage.pdfmix_sigs??null,localStorage.pdfmix_state??null])).toEqual([0,null,null]);
+    const p=await open(context);await p.click("#anon");await add(p,"secret");await addSign(p);await p.evaluate(()=>saveSignatures());await p.waitForTimeout(600);
+    expect(await p.evaluate(async()=>[(await database.run("files","readonly",s=>s.getAll())).length,localStorage.pdfmix_sigs??null,localStorage.pdfmix_state??null])).toEqual([0,null,null]);
   });
 });
 
@@ -202,4 +202,28 @@ test("gli strumenti per agenti non possono inserire HTML nella pagina",async({co
   const p=await open(context);await add(p,"secret");
   await p.evaluate(()=>pdfmix.call("add_text",{position:1,text:"<b class=hack>",x:.1,y:.1,color:'red"><b class="hack">'}));
   await p.click("#tbbtn");await expect(p.locator("#tbov .ti")).toHaveCount(1);await expect(p.locator(".hack")).toHaveCount(0);
+});
+
+/* giro completo: ogni finestra si apre e si chiude senza errori, con filigrana, numeri e intestazione nel PDF */
+for(const phone of[false,true])test("tutte le finestre si aprono e si chiudono"+(phone?" (telefono)":""),async({browser})=>{
+  const context=await browser.newContext(phone?{viewport:{width:390,height:800},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:850}});
+  context.on("weberror",e=>errors.push(String(e.error())));
+  const p=await open(context);await add(p,"secret");await add(p,"form");
+  const shown=()=>p.evaluate(()=>MODALS.filter(id=>!document.querySelector(id).classList.contains("hide")));
+  for(const[btn,dlg]of[["#splitbtn","#dv"],["#lrbtn","#lr"],["#tbbtn","#tb"],["#fmbtn","#fm"],["#rdbtn","#rd"],["#ltbtn","#lt"],["#gear","#st"]]){
+    await p.evaluate(b=>document.querySelector(b).click(),btn);await expect.poll(shown,btn).toEqual([dlg]);
+    await p.waitForTimeout(150);await p.keyboard.press("Escape");await expect.poll(shown,"chiusura "+btn).toEqual([]);
+  }
+  await p.evaluate(()=>{openImageExport()});expect(await shown()).toEqual(["#ex"]);await p.keyboard.press("Escape");
+  if(phone){await p.click("#dkMore");expect(await shown()).toEqual(["#sheet"]);await p.keyboard.press("Escape");await p.locator("#grid .pg").first().tap();await expect.poll(shown).toEqual(["#sheet"]);await p.keyboard.press("Escape")}
+  await p.evaluate(()=>document.querySelector("#gear").click());
+  await p.evaluate(()=>{for(const id of["#pnOn","#hfOn"]){const c=document.querySelector(id);c.checked=true;c.dispatchEvent(new Event("change"))}
+    const h=document.querySelector("#hfHead");h.value="{file} {data}";h.dispatchEvent(new Event("input",{bubbles:true}));watermark.on=true});
+  await p.keyboard.press("Escape");
+  for(const a of["cw","dup","r","l","del"])await act(p,a,a==="l"?1:0);
+  const r=await p.evaluate(async()=>{const b=await buildPdf(),d=await pdfOpen(b.bytes.slice()),t=await(await d.getPage(2)).getTextContent();return[b.count,t.items.map(i=>i.str).join(" ")]});
+  expect(r[0]).toBe(3);expect(r[1]).toMatch(/unito .*20\d\d/);
+  await p.evaluate(()=>doMerge());await expect(p.locator("#pbody figure")).toHaveCount(3);
+  const[d]=await Promise.all([p.waitForEvent("download"),p.evaluate(()=>document.querySelector("#pok").click())]);expect(d.suggestedFilename()).toBe("unito.pdf");
+  await context.close();
 });

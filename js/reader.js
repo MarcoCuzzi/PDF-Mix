@@ -3,7 +3,7 @@
    - Pagine scansionate o da foto: riconoscimento del testo (OCR) con Tesseract, nel dispositivo
      (js/ocr-worker.js + cartella ocr/, scaricati solo la prima volta che servono).
    - Lettura ad alta voce con la sintesi vocale del dispositivo (speechSynthesis).
-   Usa le funzioni e i dati di js/app.js (pages, sources, $, toast, esc, selIdx…). */
+   Usa le funzioni e i dati di js/app/ (pages, sources, $, toast, escapeHtml, selectedIndexes…). */
 (()=>{
 "use strict";
 
@@ -92,7 +92,7 @@ function secHTML(i,r){
   if(r.kind==="blank")return head+`<p class="lrnote">Pagina bianca.</p>`;
   if(!r.text.trim())return head+`<p class="lrnote">Nessun testo trovato.</p>`;
   const pl=detLang(r.text);
-  return head+r.text.split(/\n{2,}/).map(par=>`<p data-l="${par.length>60?detLang(par,pl):pl}">${splitSent(par).map(s=>`<span class="s">${esc(s)}</span>`).join(" ")}</p>`).join("");
+  return head+r.text.split(/\n{2,}/).map(par=>`<p data-l="${par.length>60?detLang(par,pl):pl}">${splitSent(par).map(s=>`<span class="s">${escapeHtml(s)}</span>`).join(" ")}</p>`).join("");
 }
 function setSec(i,html){const s=$("#lrText").querySelector(`section[data-i="${i}"]`);if(s)s.innerHTML=html}
 function prog(t){$("#lrProg").innerHTML=t}
@@ -100,7 +100,7 @@ function prog(t){$("#lrProg").innerHTML=t}
 async function openReader(opt={}){
   if(!pages.length)return;
   ttsStop();
-  const sel=Array.isArray(opt.idx)?opt.idx:selIdx();
+  const sel=Array.isArray(opt.idx)?opt.idx:selectedIndexes();
   RIdx=sel.length?sel:pages.map((_,i)=>i);
   const tok=++RTok;
   LR().classList.remove("hide");
@@ -147,7 +147,7 @@ async function runOcr(need,tok){
       const txt=await ocrPage(pg,(pg.rotate+p.rot)%360);
       if(tok!==RTok)return;
       const r={kind:"ocr",text:tidy(txt.split("\n"))};TXT.set(keyOf(p),r);setSec(i,secHTML(i,r));
-    }catch(e){if(tok!==RTok)return;fails++;setSec(i,`<h4>Pagina ${i+1}</h4><p class="lrnote">Riconoscimento non riuscito${e&&e.message?": "+esc(e.message):""}.</p>`)}
+    }catch(e){if(tok!==RTok)return;fails++;setSec(i,`<h4>Pagina ${i+1}</h4><p class="lrnote">Riconoscimento non riuscito${e&&e.message?": "+escapeHtml(e.message):""}.</p>`)}
   }
   if(!fails)ocrDone(tok);else if(tok===RTok)ocrBar(`Riconoscimento non riuscito in ${fails} pagin${fails===1?"a":"e"}.`,"🔍 Riprova",need,tok);
 }
@@ -186,7 +186,7 @@ const MORE={
 function voiceBtnSync(){
   const b=$("#lrVoiceBtn");if(!b||!canSpeak)return;
   const l=VS.lang==="auto"?"it":VS.lang,v=voiceFor(l);
-  b.innerHTML=`🎙 Voce: <span class="vn">${v?esc(vLabel(v)):"predefinita"}</span> <span class="vk">${!v?"":v.localService?"📱 locale":"☁ online"}</span>`;
+  b.innerHTML=`🎙 Voce: <span class="vn">${v?escapeHtml(vLabel(v)):"predefinita"}</span> <span class="vk">${!v?"":v.localService?"📱 locale":"☁ online"}</span>`;
   const h=$("#lrCloudHint");if(h){const c=anyCloud(),open=!$("#lrVoices").classList.contains("hide");
     h.classList.toggle("hide",open||VS.cloud||VS.seen);
     $("#lrHintTxt").textContent=c?"✦ Ci sono voci ☁ online più naturali: per attivarle tocca una di esse e conferma.":(PLAT==="ios"||PLAT==="android")?"🎙 Sul telefono ci sono solo voci 📱 locali: le voci ☁ online sono disponibili solo sul computer.":"🎙 Questo browser ha solo voci 📱 locali: le voci ☁ online ci sono con Edge o Chrome.";
@@ -197,14 +197,14 @@ function voiceBtnSync(){
    la voce si usa solo dopo «Usa questa voce». PEND = voce online in attesa di conferma. */
 let PEND=null;
 const voRow=(l,v,cur)=>{const on=cur&&v.name===cur.name,pend=PEND&&PEND.v===v.name;
-  return `<label class="vo${on?" on":""}${pend?" pend":""}"><input type="radio" name="vo_${l}" value="${esc(v.name)}"${on?" checked":""}><span>${esc(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}${v.localService?'<em class="lo" title="Funziona sul dispositivo: il testo non esce">📱 locale</em>':'<em class="cl" title="Il testo va al servizio vocale del browser">☁ online</em>'}<button type="button" class="chip" data-try="${l}" data-v="${esc(v.name)}" title="Ascolta una frase di prova">▶ prova</button></label>`};
+  return `<label class="vo${on?" on":""}${pend?" pend":""}"><input type="radio" name="vo_${l}" value="${escapeHtml(v.name)}"${on?" checked":""}><span>${escapeHtml(vLabel(v))}</span>${VQ(v)>=3?'<em title="Voce di qualità alta">✦ naturale</em>':""}${v.localService?'<em class="lo" title="Funziona sul dispositivo: il testo non esce">📱 locale</em>':'<em class="cl" title="Il testo va al servizio vocale del browser">☁ online</em>'}<button type="button" class="chip" data-try="${l}" data-v="${escapeHtml(v.name)}" title="Ascolta una frase di prova">▶ prova</button></label>`};
 function voicesFill(){
   if(!canSpeak){$("#lrPlay").disabled=true;$("#lrPlay").title="Questo browser non sa leggere ad alta voce";$("#lrVoiceBtn").disabled=true;return}
   $("#lrLang").value=VS.lang;voiceBtnSync();
   const box=$("#lrVoices");if(box.classList.contains("hide"))return;
   const vs=Object.keys(LANGS).map(l=>({l,vs:voicesOf(l),cur:voiceFor(l)}));
   const nL=vs.reduce((a,x)=>a+x.vs.filter(v=>v.localService).length,0),nC=vs.reduce((a,x)=>a+x.vs.filter(v=>!v.localService).length,0);
-  const ask=PEND?`<div class="vask" id="vAsk"><p><b>☁ «${esc(PEND.label)}» è una voce online.</b> Il testo che ascolti verrà inviato, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>. PDF·MIX non lo riceve né lo conserva. Evitala per documenti riservati. <a href="#" data-priv>Informativa privacy</a></p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Usa questa voce</button></div></div>`:"";
+  const ask=PEND?`<div class="vask" id="vAsk"><p><b>☁ «${escapeHtml(PEND.label)}» è una voce online.</b> Il testo che ascolti verrà inviato, un paragrafo alla volta, al servizio vocale di <b>${BRAND()}</b>. PDF·MIX non lo riceve né lo conserva. Evitala per documenti riservati. <a href="#" data-priv>Informativa privacy</a></p><div class="pf"><button type="button" class="btn" id="vNo">Annulla</button><button type="button" class="btn cool" id="vYes">Usa questa voce</button></div></div>`:"";
   box.innerHTML=ask+(nC?"":`<p class="vnone">${MORE[PLAT]}</p>`)+
    `<p class="vstat">Su questo browser: <b>${nL} ${nL===1?"voce locale":"voci locali"}</b> 📱 (il testo non esce dal dispositivo) e <b>${nC} ${nC===1?"voce online":"voci online"}</b> ☁ (il testo va a ${BRAND()}).${VS.cloud?' Voci online consentite. <button type="button" class="chip" id="vOff">Torna alle sole voci locali</button>':nC?" <b>Per attivare una voce online:</b> tocca una voce con la scritta ☁ online qui sotto e conferma.":""}</p>`+
    vs.map(({l,vs,cur})=>`<div class="vg"><b>${LANGS[l]}</b>`+(vs.length?vs.map(v=>voRow(l,v,cur)).join(""):`<p class="lrnote">Nessuna voce ${LANGS[l].toLowerCase()} su questo browser.</p>`)+"</div>").join("")+

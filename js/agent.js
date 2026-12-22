@@ -14,20 +14,20 @@ const ok=(text,data)=>({content:[{type:"text",text:data===undefined?text:text+"\
 const fail=text=>({content:[{type:"text",text:"Errore: "+text}],isError:true});
 const pos=(v,max=pages.length)=>{const n=Number(v);if(!Number.isInteger(n)||n<1||n>max)throw new Error(`posizione ${v} non valida: le pagine vanno da 1 a ${max}`);return n-1};
 const needPages=()=>{if(!pages.length)throw new Error("non ci sono pagine: l'utente deve prima aggiungere dei PDF (pulsante «Aggiungi PDF» o trascinandoli nella pagina)")};
-const unsure=()=>!!(typeof S!=="undefined"&&S.unsure);
+const unsure=()=>!!(typeof settings!=="undefined"&&settings.unsure);
 /* esegue un'azione attraverso la conferma dell'app (se attiva) */
 const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un assistente IA — "+msg,fn);
   return wait?ok(`Richiesta inviata, in attesa della conferma dell'utente (modalità insicuro): ${msg}. Controlla poi con get_state.`):ok(done,typeof data==="function"?data():data)};
 
 function state(){
   return{
-    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),texts:TB.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(RD.get(p.id)||[]).length>0,lightened:p.lite?{hi:"light",mid:"medium",lo:"strong"}[p.lite]+(p.gray?"+gray":""):null})),
+    pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:selection.has(p.id),watermark:hasWatermark(i),signature:hasSignature(p),texts:textBoxes.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(redactions.get(p.id)||[]).length>0,lightened:p.lite?{hi:"light",mid:"medium",lo:"strong"}[p.lite]+(p.gray?"+gray":""):null})),
     files:sources.filter(s=>!s.dead).map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
-    watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
-    page_numbers:TX.pn?{position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start}:null,
-    header_footer:TX.hf?{header:TX.head,footer:TX.foot}:null,
-    can_undo:hist.length>0,can_redo:fut.length>0,
+    watermark:{enabled:watermark.on,kind:watermark.kind,text:watermark.kind==="text"?watermark.text:null,mode:watermark.mode,color:watermark.color,size:watermark.size,transparency:watermark.trans,angle:watermark.angle,pages:watermark.scope==="all"?"all":watermark.range},
+    page_numbers:pageLabels.pn?{position:pageLabels.pos,format:pageLabels.fmt,from_page:pageLabels.from,start_number:pageLabels.start}:null,
+    header_footer:pageLabels.hf?{header:pageLabels.head,footer:pageLabels.foot}:null,
+    can_undo:undoSteps.length>0,can_redo:redoSteps.length>0,
     confirm_mode:unsure()
   };
 }
@@ -42,13 +42,13 @@ const T=[
  description:"Select pages in the workspace, so the user sees which ones you mean and can act on them with the selection bar. Give 'positions', or 'range' as text like '1-3, 7, pari, dispari, ultima', or all:true; clear:true removes the selection. get_state reports which pages are selected (the user can select pages too).",
  inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},range:{type:"string"},all:{type:"boolean"},clear:{type:"boolean"}}},
  execute:async(a={})=>{try{
-  if(a.clear){SEL.clear();selSync();return ok("Selezione tolta.")}
+  if(a.clear){selection.clear();syncSelection();return ok("Selezione tolta.")}
   needPages();
-  if(a.all){pages.forEach(p=>SEL.add(p.id));selSync()}
-  else if(Array.isArray(a.positions)){const ids=a.positions.map(v=>pages[pos(v)].id);SEL.clear();ids.forEach(i=>SEL.add(i));selSync()}
-  else if(typeof a.range==="string"){if(!selRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
+  if(a.all){pages.forEach(p=>selection.add(p.id));syncSelection()}
+  else if(Array.isArray(a.positions)){const ids=a.positions.map(v=>pages[pos(v)].id);selection.clear();ids.forEach(i=>selection.add(i));syncSelection()}
+  else if(typeof a.range==="string"){if(!selectRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
   else return fail("indica positions, range, all oppure clear");
-  return ok(`Selezionate ${SEL.size} pagine: ${selIdx().map(i=>i+1).join(", ")}.`)}catch(e){return fail(e.message)}}},
+  return ok(`Selezionate ${selection.size} pagine: ${selectedIndexes().map(i=>i+1).join(", ")}.`)}catch(e){return fail(e.message)}}},
 
 {name:"open_file_picker",
  description:"Open the browser's file chooser so the user can add PDF files or JPG/PNG images (each image becomes a page). Files cannot be passed through tools: the user picks them. Browsers may block this without a recent user click; in that case ask the user to press «Aggiungi PDF» or drop files on the page.",
@@ -65,7 +65,7 @@ const T=[
  inputSchema:{type:"object",properties:{order:{type:"array",items:{type:"integer",minimum:1}}},required:["order"]},
  execute:async({order})=>{try{needPages();const n=pages.length;if(!Array.isArray(order)||order.length!==n)throw new Error(`servono esattamente ${n} posizioni`);
   const idx=order.map(v=>pos(v));if(new Set(idx).size!==n)throw new Error("ogni posizione deve comparire una sola volta");
-  return run(`Riordina tutte le ${n} pagine: ${order.join(", ")}`,()=>{commit();MOVED=new Set(idx.filter((v,k)=>v!==k).map(i=>pages[i].id));pages=idx.map(i=>pages[i]);render()},"Nuovo ordine applicato.")}catch(e){return fail(e.message)}}},
+  return run(`Riordina tutte le ${n} pagine: ${order.join(", ")}`,()=>{commit();movedIds=new Set(idx.filter((v,k)=>v!==k).map(i=>pages[i].id));pages=idx.map(i=>pages[i]);render()},"Nuovo ordine applicato.")}catch(e){return fail(e.message)}}},
 
 {name:"rotate_pages",
  description:"Rotate one or more pages. direction: 'right' (90° clockwise), 'left' (90° counter-clockwise) or '180'.",
@@ -78,7 +78,7 @@ const T=[
  inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},level:{type:"string",enum:["light","medium","strong","none"]},gray:{type:"boolean"}},required:["positions","level"]},
  execute:async({positions,level,gray})=>{try{needPages();const lv={light:"hi",medium:"mid",strong:"lo",none:null}[level];if(lv===undefined)throw new Error("livello non valido");
   const ids=new Set(positions.map(v=>pages[pos(v)]).filter(p=>!p.blank).map(p=>p.id));if(!ids.size)throw new Error("nessuna pagina da alleggerire (le pagine bianche non servono)");
-  return run(lv?`Alleggerisci ${ids.size===1?"la pagina":"le pagine"} ${positions.join(", ")} (${LITE[lv].t.toLowerCase()}${gray?", in grigio":""})`:`Togli l’alleggerimento dalle pagine ${positions.join(", ")}`,()=>{commit();pages=pages.map(p=>{if(!ids.has(p.id))return p;const q={...p};if(lv){q.lite=lv;q.gray=!!gray}else{delete q.lite;delete q.gray}return q});render()},lv?`${ids.size} pagine segnate da alleggerire: la conversione avviene quando si crea il PDF.`:"Alleggerimento tolto.")}catch(e){return fail(e.message)}}},
+  return run(lv?`Alleggerisci ${ids.size===1?"la pagina":"le pagine"} ${positions.join(", ")} (${LITE_LEVELS[lv].t.toLowerCase()}${gray?", in grigio":""})`:`Togli l’alleggerimento dalle pagine ${positions.join(", ")}`,()=>{commit();pages=pages.map(p=>{if(!ids.has(p.id))return p;const q={...p};if(lv){q.lite=lv;q.gray=!!gray}else{delete q.lite;delete q.gray}return q});render()},lv?`${ids.size} pagine segnate da alleggerire: la conversione avviene quando si crea il PDF.`:"Alleggerimento tolto.")}catch(e){return fail(e.message)}}},
 
 {name:"delete_pages",
  description:"Remove one or more pages from the result. The original files are not touched and the action can be undone with undo.",
@@ -89,61 +89,61 @@ const T=[
 {name:"duplicate_page",
  description:"Insert a copy of a page right after it.",
  inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1}},required:["position"]},
- execute:async({position})=>{try{needPages();const i=pos(position),id=pages[i].id;return run(`Duplica la pagina ${i+1}`,()=>doAct(id,"dup"),`Pagina ${i+1} duplicata.`)}catch(e){return fail(e.message)}}},
+ execute:async({position})=>{try{needPages();const i=pos(position),id=pages[i].id;return run(`Duplica la pagina ${i+1}`,()=>pageAction(id,"dup"),`Pagina ${i+1} duplicata.`)}catch(e){return fail(e.message)}}},
 
 {name:"insert_blank_page",
  description:"Insert a blank page after the given position (0 = at the beginning; omit = at the end). It takes the size and orientation of the nearest page.",
  inputSchema:{type:"object",properties:{after:{type:"integer",minimum:0}}},
  execute:async({after}={})=>{try{const n=pages.length,at=after===undefined?n:Number(after);if(!Number.isInteger(at)||at<0||at>n)throw new Error(`'after' deve essere tra 0 e ${n}`);
-  return run(`Aggiungi una pagina bianca ${at===n?"in fondo":at===0?"all'inizio":"dopo la pagina "+at}`,()=>{commit();pages.splice(at,0,{id:++uid,blank:true,rot:0});render()},`Pagina bianca inserita in posizione ${at+1}.`)}catch(e){return fail(e.message)}}},
+  return run(`Aggiungi una pagina bianca ${at===n?"in fondo":at===0?"all'inizio":"dopo la pagina "+at}`,()=>{commit();pages.splice(at,0,{id:++lastUid,blank:true,rot:0});render()},`Pagina bianca inserita in posizione ${at+1}.`)}catch(e){return fail(e.message)}}},
 
 {name:"set_watermark",
  description:"Turn the text watermark on or off and set it. mode: 'center' (big diagonal), 'tile' (repeated), 'spot' (one corner/spot), 'full' (whole page). pages: 'all' or a list like '1-3, 5, pari, dispari, ultima'. Only text watermarks can be set by tools; image watermarks are chosen by the user.",
  inputSchema:{type:"object",properties:{enabled:{type:"boolean"},text:{type:"string",maxLength:200},mode:{type:"string",enum:["center","tile","spot","full"]},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"},size:{type:"integer",minimum:5,maximum:100},transparency:{type:"integer",minimum:0,maximum:95},angle:{type:"integer",minimum:-90,maximum:90},pages:{type:"string"}},required:["enabled"]},
  execute:async(a)=>{try{
   return run(a.enabled?`Imposta la filigrana${a.text?` «${a.text}»`:""}`:"Togli la filigrana",()=>{
-   WM.on=!!a.enabled;
-   if(a.enabled){WM.kind="text";if(a.mode&&a.mode!==WM.mode){WM.mode=a.mode;wmDefaults()}
-    if(typeof a.text==="string")WM.text=a.text;if(a.color)WM.color=a.color;
-    if(a.size!==undefined)WM.size=a.size;if(a.transparency!==undefined)WM.trans=a.transparency;if(a.angle!==undefined)WM.angle=a.angle;
-    if(a.pages!==undefined){if(String(a.pages).trim().toLowerCase()==="all"){WM.scope="all"}else{WM.scope="sel";WM.range=String(a.pages)}}}
-   syncWm();render()},a.enabled?"Filigrana impostata.":"Filigrana disattivata.",()=>state().watermark)}catch(e){return fail(e.message)}}},
+   watermark.on=!!a.enabled;
+   if(a.enabled){watermark.kind="text";if(a.mode&&a.mode!==watermark.mode){watermark.mode=a.mode;applyWatermarkDefaults()}
+    if(typeof a.text==="string")watermark.text=a.text;if(a.color)watermark.color=a.color;
+    if(a.size!==undefined)watermark.size=a.size;if(a.transparency!==undefined)watermark.trans=a.transparency;if(a.angle!==undefined)watermark.angle=a.angle;
+    if(a.pages!==undefined){if(String(a.pages).trim().toLowerCase()==="all"){watermark.scope="all"}else{watermark.scope="sel";watermark.range=String(a.pages)}}}
+   syncWatermark();render()},a.enabled?"Filigrana impostata.":"Filigrana disattivata.",()=>state().watermark)}catch(e){return fail(e.message)}}},
 
 {name:"set_page_numbers",
  description:"Turn page numbers on or off in the final PDF. position: tl, tc, tr (top left/center/right) or bl, bc, br (bottom). format: 'n' (3), 'nt' (3 / 12), 'p' (Pagina 3), 'pt' (Pagina 3 di 12). from_page: first page that gets a number (e.g. 2 to skip a cover); start_number: the number it gets.",
  inputSchema:{type:"object",properties:{enabled:{type:"boolean"},position:{type:"string",enum:["tl","tc","tr","bl","bc","br"]},format:{type:"string",enum:["n","nt","p","pt"]},from_page:{type:"integer",minimum:1},start_number:{type:"integer",minimum:0},size:{type:"integer",minimum:7,maximum:20},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["enabled"]},
  execute:async(a)=>{const msg=a.enabled?"Imposta i numeri di pagina":"Togli i numeri di pagina";
-  return run(msg,()=>{TX.pn=!!a.enabled;if(a.position)TX.pos=a.position;if(a.format)TX.fmt=a.format;if(a.from_page)TX.from=a.from_page;if(a.start_number!==undefined)TX.start=a.start_number;if(a.size)TX.size=a.size;if(a.color)TX.color=a.color;syncTx()},
-   a.enabled?"Numeri di pagina impostati.":"Numeri di pagina tolti.",()=>({enabled:TX.pn,position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start,size:TX.size,color:TX.color}))}},
+  return run(msg,()=>{pageLabels.pn=!!a.enabled;if(a.position)pageLabels.pos=a.position;if(a.format)pageLabels.fmt=a.format;if(a.from_page)pageLabels.from=a.from_page;if(a.start_number!==undefined)pageLabels.start=a.start_number;if(a.size)pageLabels.size=a.size;if(a.color)pageLabels.color=a.color;syncLabels()},
+   a.enabled?"Numeri di pagina impostati.":"Numeri di pagina tolti.",()=>({enabled:pageLabels.pn,position:pageLabels.pos,format:pageLabels.fmt,from_page:pageLabels.from,start_number:pageLabels.start,size:pageLabels.size,color:pageLabels.color}))}},
 
 {name:"set_header_footer",
  description:"Set a header and/or footer text on every page of the final PDF (from the same first page as the numbers). Placeholders: {data} (today's date), {file} (file name), {pagina}, {totale}. align: 'l', 'c' or 'r'. enabled:false removes both.",
  inputSchema:{type:"object",properties:{enabled:{type:"boolean"},header:{type:"string",maxLength:120},header_align:{type:"string",enum:["l","c","r"]},footer:{type:"string",maxLength:120},footer_align:{type:"string",enum:["l","c","r"]}},required:["enabled"]},
  execute:async(a)=>{const msg=a.enabled?"Imposta intestazione e piè di pagina":"Togli intestazione e piè di pagina";
-  return run(msg,()=>{TX.hf=!!a.enabled;if(typeof a.header==="string")TX.head=a.header;if(typeof a.footer==="string")TX.foot=a.footer;if(a.header_align)TX.ha=a.header_align;if(a.footer_align)TX.fa=a.footer_align;syncTx()},
-   a.enabled?"Intestazione e piè di pagina impostati.":"Intestazione e piè di pagina tolti.",()=>({enabled:TX.hf,header:TX.head,header_align:TX.ha,footer:TX.foot,footer_align:TX.fa}))}},
+  return run(msg,()=>{pageLabels.hf=!!a.enabled;if(typeof a.header==="string")pageLabels.head=a.header;if(typeof a.footer==="string")pageLabels.foot=a.footer;if(a.header_align)pageLabels.ha=a.header_align;if(a.footer_align)pageLabels.fa=a.footer_align;syncLabels()},
+   a.enabled?"Intestazione e piè di pagina impostati.":"Intestazione e piè di pagina tolti.",()=>({enabled:pageLabels.hf,header:pageLabels.head,header_align:pageLabels.ha,footer:pageLabels.foot,footer_align:pageLabels.fa}))}},
 
 {name:"get_metadata",
  description:"List the hidden information inside each loaded file (title, author, subject, keywords, creating program, dates, XMP, number of notes/links) and the settings for the final PDF. Useful before sharing a document. Redaction (black boxes) is only done by the user by hand, with the «▮ Oscura» button.",
  inputSchema:{type:"object",properties:{}},
- execute:async()=>ok("Informazioni nascoste nei file e impostazioni del PDF finale:",{files:sources.filter(S=>!S.dead).map(S=>({name:S.name,metadata:fileMeta(S)})),output:{clean:MD.clean,title:MD.title,author:MD.author},note:"Il PDF finale non riporta mai autore, titolo, date e programmi dei file originali."})},
+ execute:async()=>ok("Informazioni nascoste nei file e impostazioni del PDF finale:",{files:sources.filter(S=>!S.dead).map(S=>({name:S.name,metadata:fileMeta(S)})),output:{clean:outputMeta.clean,title:outputMeta.title,author:outputMeta.author},note:"Il PDF finale non riporta mai autore, titolo, date e programmi dei file originali."})},
 
 {name:"set_output_metadata",
  description:"Set the hidden information of the final PDF. clean:true writes no date and no program name; title and author are written only if given (empty string removes them).",
  inputSchema:{type:"object",properties:{clean:{type:"boolean"},title:{type:"string",maxLength:120},author:{type:"string",maxLength:80}}},
- execute:async(a={})=>run("Imposta le informazioni nascoste del PDF finale",()=>{if(typeof a.clean==="boolean"){MD.clean=a.clean;try{localStorage.setItem("pdfmix_md",JSON.stringify({clean:MD.clean}))}catch(e){}}if(typeof a.title==="string")MD.title=a.title;if(typeof a.author==="string")MD.author=a.author;syncMd()},"Impostazioni aggiornate.",()=>({clean:MD.clean,title:MD.title,author:MD.author}))},
+ execute:async(a={})=>run("Imposta le informazioni nascoste del PDF finale",()=>{if(typeof a.clean==="boolean"){outputMeta.clean=a.clean;try{localStorage.setItem("pdfmix_md",JSON.stringify({clean:outputMeta.clean}))}catch(e){}}if(typeof a.title==="string")outputMeta.title=a.title;if(typeof a.author==="string")outputMeta.author=a.author;syncMeta()},"Impostazioni aggiornate.",()=>({clean:outputMeta.clean,title:outputMeta.title,author:outputMeta.author}))},
 
 {name:"add_text",
  description:"Write a short text on a page of the final PDF (like filling a printed form by hand). x and y are the top-left corner as fractions of the page as seen (0,0 = top left; 0.5 = middle). Special texts: '✓' and '✗' draw a check or a cross, 'today' writes today's date. The user can move it later with «T Testo».",
  inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1},text:{type:"string",minLength:1,maxLength:200},x:{type:"number",minimum:0,maximum:1},y:{type:"number",minimum:0,maximum:1},size:{type:"integer",minimum:6,maximum:40},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["position","text","x","y"]},
  execute:async(a)=>{try{needPages();const i=pos(a.position),t=a.text==="today"?new Date().toLocaleDateString("it-IT"):String(a.text??"").slice(0,200),f=v=>Math.min(1,Math.max(0,+v||0)),size=Math.min(40,Math.max(6,+a.size||12)),color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:"#111111";
   if(!t.trim())throw new Error("testo vuoto");
-  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{commit();TB.push({id:++tbUid,pid:pages[i].id,o:pages[i].rot,x:f(a.x),y:f(a.y),t,size,color});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
+  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{commit();textBoxes.push({id:++textBoxUid,pid:pages[i].id,o:pages[i].rot,x:f(a.x),y:f(a.y),t,size,color});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
 
 {name:"list_form_fields",
  description:"List the fillable form fields in the loaded PDFs: file, field name, type (text, checkbox, choice, radio), current value, options, read-only. Use it before fill_form_fields. Ask the user for the values: do not invent personal data.",
  inputSchema:{type:"object",properties:{}},
- execute:async()=>{const r=sources.map((S,si)=>({file:S.name,fields:fieldsOf(si)})).filter(x=>x.fields.length);return r.length?ok(`Campi dei moduli (nel PDF finale: ${FM.mode==="flat"?"fissati":"compilabili"}):`,r):ok("Nessun modulo compilabile nei file aggiunti.")}},
+ execute:async()=>{const r=sources.map((S,si)=>({file:S.name,fields:fieldsOf(si)})).filter(x=>x.fields.length);return r.length?ok(`Campi dei moduli (nel PDF finale: ${formOptions.mode==="flat"?"fissati":"compilabili"}):`,r):ok("Nessun modulo compilabile nei file aggiunti.")}},
 
 {name:"fill_form_fields",
  description:"Fill form fields with values the user gave you. values: an object {field name: value}; text → string, checkbox → true/false, choice/radio → one of the options. 'file' picks the file when names repeat (default: every file that has that field). flatten: true makes values part of the page, false keeps the fields editable.",
@@ -158,9 +158,9 @@ const T=[
      if((f.type==="choice"||f.type==="radio")&&v!==""&&!f.options.includes(String(v)))continue;
      setField(t.si,name,f.type==="checkbox"?!!v:String(v));hit=true}
     (hit?done:miss).push(name)}
-   if(typeof a.flatten==="boolean")FM.mode=a.flatten?"flat":"edit";
-   if(!$("#fm").classList.contains("hide"))fmRender();render()},
-   "Campi compilati.",()=>({compilati:done,non_trovati_o_non_validi:miss,nel_pdf_finale:FM.mode==="flat"?"fissati":"compilabili"}))}},
+   if(typeof a.flatten==="boolean")formOptions.mode=a.flatten?"flat":"edit";
+   if(!$("#fm").classList.contains("hide"))renderForms();render()},
+   "Campi compilati.",()=>({compilati:done,non_trovati_o_non_validi:miss,nel_pdf_finale:formOptions.mode==="flat"?"fissati":"compilabili"}))}},
 
 {name:"set_output_name",
  description:"Set the file name of the final PDF.",
@@ -168,9 +168,9 @@ const T=[
  execute:async({name})=>{const v=String(name).replace(/[\\/:*?"<>|]/g,"_").trim();if(!v)return fail("nome vuoto");$("#fname").value=/\.pdf$/i.test(v)?v:v+".pdf";return ok(`Il file finale si chiamerà «${$("#fname").value}».`)}},
 
 {name:"undo",description:"Undo the last change.",inputSchema:{type:"object",properties:{}},
- execute:async()=>{if(!hist.length)return fail("non c'è niente da annullare");undo();return ok("Ultima modifica annullata.")}},
+ execute:async()=>{if(!undoSteps.length)return fail("non c'è niente da annullare");undo();return ok("Ultima modifica annullata.")}},
 {name:"redo",description:"Redo the last undone change.",inputSchema:{type:"object",properties:{}},
- execute:async()=>{if(!fut.length)return fail("non c'è niente da ripristinare");redo();return ok("Modifica ripristinata.")}},
+ execute:async()=>{if(!redoSteps.length)return fail("non c'è niente da ripristinare");redo();return ok("Modifica ripristinata.")}},
 
 {name:"extract_pages",
  description:"Build a new PDF with only some pages (in their current order) and open its preview; the workspace is not changed. Give 'positions', or 'range' as text like '1-3, 7, pari', or nothing to use the pages the user selected. The user downloads it by pressing «Conferma e scarica».",
@@ -179,11 +179,11 @@ const T=[
   let ix;
   if(Array.isArray(a.positions)&&a.positions.length)ix=[...new Set(a.positions.map(v=>pos(v)))].sort((x,y)=>x-y);
   else if(typeof a.range==="string"&&a.range.trim())ix=[...rangeSet(a.range,pages.length)].sort((x,y)=>x-y);
-  else ix=selIdx();
+  else ix=selectedIndexes();
   if(!ix.length)return fail("nessuna pagina indicata: passa positions o range, oppure fai selezionare le pagine all'utente");
   const lst=ix.map(i=>i+1).join(", ");
   if(unsure()){guard(`🤖 Richiesta di un assistente IA — Estrai le pagine ${lst} in un nuovo PDF`,()=>doMerge({idx:ix}));return ok("Richiesta inviata, in attesa della conferma dell'utente (modalità insicuro).")}
-  await doMerge({idx:ix});if(PV&&PV.ready)await PV.ready;
+  await doMerge({idx:ix});if(preview&&preview.ready)await preview.ready;
   const open=!$("#pv").classList.contains("hide");
   return open?ok(`Anteprima delle pagine ${lst} aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("estrazione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}},
 
@@ -195,26 +195,26 @@ const T=[
   if(a.mode==="ranges"&&!(a.ranges||"").trim())return fail("con mode 'ranges' serve 'ranges', es. '1-3 / 4-10 / 11-'");
   const r=document.querySelector(`input[name="dvm"][value="${a.mode}"]`);if(!r)return fail("modo non valido");
   r.checked=true;if(a.every)$("#dvn").value=a.every;if(a.ranges)$("#dvr").value=a.ranges;
-  openDv();
-  if(Array.isArray(a.names))a.names.forEach((n,k)=>{if(DV[k]&&String(n).trim())DV[k].name=String(n).trim()});
-  $("#dvlist").querySelectorAll("input[data-k]").forEach(x=>{x.value=DV[+x.dataset.k].name});
-  if(!DV.length)return fail("con queste impostazioni non risulta nessun file");
-  return ok(`Finestra «Dividi» aperta con ${DV.length} file. Chiedi all'utente di controllare i nomi e premere «Scarica».`,DV.map(f=>({name:f.name,pages:f.ix.map(i=>i+1)})))}catch(e){return fail(e.message)}}},
+  openSplit();
+  if(Array.isArray(a.names))a.names.forEach((n,k)=>{if(splitFiles[k]&&String(n).trim())splitFiles[k].name=String(n).trim()});
+  $("#dvlist").querySelectorAll("input[data-k]").forEach(x=>{x.value=splitFiles[+x.dataset.k].name});
+  if(!splitFiles.length)return fail("con queste impostazioni non risulta nessun file");
+  return ok(`Finestra «Dividi» aperta con ${splitFiles.length} file. Chiedi all'utente di controllare i nomi e premere «Scarica».`,splitFiles.map(f=>({name:f.name,pages:f.ix.map(i=>i+1)})))}catch(e){return fail(e.message)}}},
 
 {name:"export_images",
  description:"Prepare exporting pages as JPG or PNG images (with watermark, signatures and numbers, like the final PDF) and open the export window; the user presses «Scarica» (one image, or a zip). Give 'positions' or 'range' to select those pages first, or nothing to use the user's selection (all pages if none). dpi: 72, 150 or 300.",
  inputSchema:{type:"object",properties:{positions:{type:"array",items:{type:"integer",minimum:1}},range:{type:"string"},format:{type:"string",enum:["jpg","png"]},dpi:{type:"integer",enum:[72,150,300]}}},
  execute:async(a={})=>{try{needPages();
-  if(Array.isArray(a.positions)&&a.positions.length){const ids=a.positions.map(v=>pages[pos(v)].id);SEL.clear();ids.forEach(i=>SEL.add(i));selSync()}
-  else if(typeof a.range==="string"&&a.range.trim()){if(!selRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
-  if(a.format)EX.fmt=a.format;if(a.dpi)EX.dpi=a.dpi;
-  openEx();const ix=exIdx();
-  return ok(`Finestra «Pagine come immagini» aperta: ${ix.length===1?"1 pagina":ix.length+" pagine"} (${ix.map(i=>i+1).join(", ")}), ${EX.fmt.toUpperCase()} a ${EX.dpi} dpi. Chiedi all'utente di premere «Scarica».`)}catch(e){return fail(e.message)}}},
+  if(Array.isArray(a.positions)&&a.positions.length){const ids=a.positions.map(v=>pages[pos(v)].id);selection.clear();ids.forEach(i=>selection.add(i));syncSelection()}
+  else if(typeof a.range==="string"&&a.range.trim()){if(!selectRange(a.range))return fail(`nessuna pagina corrisponde a «${a.range}»`)}
+  if(a.format)imageExport.fmt=a.format;if(a.dpi)imageExport.dpi=a.dpi;
+  openImageExport();const ix=exportIndexes();
+  return ok(`Finestra «Pagine come immagini» aperta: ${ix.length===1?"1 pagina":ix.length+" pagine"} (${ix.map(i=>i+1).join(", ")}), ${imageExport.fmt.toUpperCase()} a ${imageExport.dpi} dpi. Chiedi all'utente di premere «Scarica».`)}catch(e){return fail(e.message)}}},
 
 {name:"set_compression",
  description:"Choose how much to lighten the final PDF: 'none' (original), 'hi' (light, high quality), 'mid' (lighter, medium quality), 'lo' (lightest, low quality). It recompresses the JPEG photos and scans inside the PDF; text and drawings are untouched. Applies to the next preview (and to an open one).",
  inputSchema:{type:"object",properties:{level:{type:"string",enum:["none","hi","mid","lo"]}},required:["level"]},
- execute:async({level})=>{CMP.level=level;const sel=$("#pq");if(sel)sel.value=level;if(PV){PV.ready=pvApplyLevel();await PV.ready}return ok(PV?`Peso aggiornato: ${$("#pinfo").textContent}`:"Impostato: varrà alla prossima anteprima.")}},
+ execute:async({level})=>{compression.level=level;const sel=$("#pq");if(sel)sel.value=level;if(preview){preview.ready=applyCompression();await preview.ready}return ok(preview?`Peso aggiornato: ${$("#pinfo").textContent}`:"Impostato: varrà alla prossima anteprima.")}},
 
 {name:"read_aloud",
  description:"Open the «📖 Leggi» reader on some pages (positions, or the user's selection, or all) and optionally start reading aloud with the device voice; action 'stop' stops and 'close' closes it. Scanned pages are recognized on the device (OCR) after the user agrees. The text is shown to the user only: this tool never returns page content.",
@@ -231,7 +231,7 @@ const T=[
 {name:"merge_and_preview",
  description:"Build the final PDF in the browser and open the preview. The user downloads it by pressing «Conferma e scarica» in the preview: tools never download files.",
  inputSchema:{type:"object",properties:{}},
- execute:async()=>{try{needPages();if(!unsure()){await doMerge();if(PV&&PV.ready)await PV.ready}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
+ execute:async()=>{try{needPages();if(!unsure()){await doMerge();if(preview&&preview.ready)await preview.ready}else{guard(`🤖 Richiesta di un assistente IA — Unisci ${pages.length} pagine e apri l’anteprima`,doMerge);return ok("In attesa della conferma dell'utente (modalità insicuro).")}
   const open=!$("#pv").classList.contains("hide");return open?ok(`Anteprima aperta: ${$("#pinfo").textContent}. Chiedi all'utente di controllarla e premere «Conferma e scarica».`):fail("unione non riuscita, guarda il messaggio mostrato nella pagina")}catch(e){return fail(e.message)}}}
 ];
 
