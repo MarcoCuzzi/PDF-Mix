@@ -23,6 +23,14 @@ async function make(page,kind){
     const d=await PDFLib.PDFDocument.create(),p=d.addPage([595,842]);
     if(kind==="secret"){p.drawRectangle({x:60,y:740,width:200,height:50,color:PDFLib.rgb(1,0,0)});d.addPage([595,842])}
     if(kind==="form"){const f=d.getForm().createTextField("nome");f.addToPage(p,{x:60,y:700,width:300,height:30})}
+    if(kind==="scan"){   /* due pagine «scansionate»: solo immagini di testo, una in inglese e una in italiano */
+      for(const[pg,rows]of[[p,["The weather was beautiful yesterday,","so we walked through the old bridge","and thought about knowledge."]],[d.addPage([595,842]),["Perché la città è così bella?","Più tardi andrà al caffè,","però non c'è la verità."]]]){
+        const c=document.createElement("canvas");c.width=1600;c.height=1000;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,1600,1000);x.fillStyle="#111";x.font="64px serif";
+        rows.forEach((t,i)=>x.fillText(t,100,200+i*120));const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.92));
+        pg.drawImage(await d.embedJpg(await b.arrayBuffer()),{x:0,y:400,width:595,height:372});
+      }
+    }
+    if(kind==="many")for(let i=1;i<60;i++)d.addPage([595,842]).drawText("pagina "+(i+1),{x:60,y:700});
     if(kind==="photo"){
       const c=document.createElement("canvas");c.width=2000;c.height=1500;const x=c.getContext("2d"),im=x.createImageData(2000,1500);let s=1;
       for(let i=0;i<im.data.length;i++){s=s*16807%2147483647;im.data[i]=i%4===3?255:s%256}x.putImageData(im,0,0);
@@ -167,6 +175,27 @@ test.describe("salvataggio sul dispositivo",()=>{
     const p=await open(context);await p.click("#anon");await add(p,"secret");await addSign(p);await p.evaluate(()=>sigPersist());await p.waitForTimeout(600);
     expect(await p.evaluate(async()=>[(await IDB.run("files","readonly",s=>s.getAll())).length,localStorage.pdfmix_sigs??null,localStorage.pdfmix_state??null])).toEqual([0,null,null]);
   });
+});
+
+test("l'anteprima tiene in memoria solo le pagine vicine a quelle visibili",async({context})=>{
+  const p=await open(context);await add(p,"many");await p.evaluate(()=>doMerge());
+  const drawn=()=>p.evaluate(()=>[...document.querySelectorAll("#pbody figure")].filter(f=>f.dataset.on).map(f=>+f.dataset.n));
+  await expect(p.locator("#pbody figure")).toHaveCount(60);await expect.poll(async()=>(await drawn()).includes(1)).toBe(true);
+  await p.waitForTimeout(500);expect((await drawn()).length).toBeLessThan(30);
+  await p.evaluate(()=>{const b=document.querySelector("#pbody");b.scrollTop=b.scrollHeight});
+  await expect.poll(async()=>(await drawn()).includes(60)).toBe(true);await p.waitForTimeout(500);expect(await drawn()).not.toContain(1);
+  await p.locator("#pbody figure").last().click();
+  await expect.poll(()=>p.evaluate(()=>document.querySelector("#pbody figure.big canvas").width)).toBeGreaterThan(800);
+});
+
+test("riconosce il testo delle scansioni in inglese e in italiano",async({context})=>{
+  test.setTimeout(120000);
+  const p=await open(context);await add(p,"scan");await p.click("#lrbtn");
+  await p.selectOption("#lrOcrL","ita+eng");await p.click("#lrOcrGo");
+  await expect(p.locator("#lrProg")).toContainText("✓",{timeout:90000});
+  const t=await p.locator("#lrText").innerText();expect(t).toContain("thought about knowledge");expect(t).toContain("città è così bella");
+  await p.selectOption("#lrOcrL","eng");await p.click("#lrOcrGo");await expect(p.locator("#lrProg")).toContainText("⏳");
+  await expect(p.locator("#lrProg")).toContainText("✓",{timeout:90000});expect(await p.locator("#lrText").innerText()).toContain("walked through the old bridge");
 });
 
 test("gli strumenti per agenti non possono inserire HTML nella pagina",async({context})=>{

@@ -113,9 +113,9 @@ async function thumb(doc,p){
   try{
     const pg=await doc.getPage(p.n),v0=pg.getViewport({scale:1}),sc=Math.min(300/v0.width,380/v0.height),v=pg.getViewport({scale:sc});
     const c=document.createElement("canvas");c.width=v.width;c.height=v.height;
-    await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+    await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;pg.cleanup();   /* libera le immagini decodificate */
     const bl=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));
-    TH[p.src+":"+p.n]={img:bl?URL.createObjectURL(bl):c.toDataURL("image/jpeg",.8),w:c.width,h:c.height};
+    TH[p.src+":"+p.n]={img:bl?URL.createObjectURL(bl):c.toDataURL("image/jpeg",.8),w:c.width,h:c.height};c.width=c.height=0;
   }catch(e){TH[p.src+":"+p.n]={w:210,h:297}}
   for(const q of pages){if(q.blank||q.src!==p.src||q.n!==p.n)continue;const th=document.querySelector(`.pg[data-id="${q.id}"] .th`);if(th&&th.firstElementChild)th.firstElementChild.outerHTML=thumbHTML(q)}
 }
@@ -385,7 +385,7 @@ window.addEventListener("keydown",e=>{
 
 let pvTok=0,pvDoc=null;
 function saveBytes(bytes,name){const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-function closePv(){pvTok++;PV=null;if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}$("#pv").classList.add("hide");$("#pbody").innerHTML=""}
+function closePv(){pvTok++;PV=null;if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}$("#pv").classList.add("hide");pvClear()}
 window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#pv").classList.contains("hide"))closePv()});
 /* ---- anteprima, con scelta del peso (compressione delle immagini JPEG dentro il PDF) ---- */
 const CMP={level:"none"};let PV=null;
@@ -404,8 +404,8 @@ async function compressPdf(bytes,level){
       const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
       c.getContext("2d").drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();
       const nb=new Uint8Array(await(await new Promise(r=>c.toBlob(r,"image/jpeg",lim[1]))).arrayBuffer());
-      if(nb.length>=obj.contents.length*.95)continue;
-      d.set(N("Width"),PDFNumber.of(c.width));d.set(N("Height"),PDFNumber.of(c.height));d.set(N("ColorSpace"),N("DeviceRGB"));d.set(N("BitsPerComponent"),PDFNumber.of(8));
+      const cw=c.width,ch=c.height;c.width=c.height=0;if(nb.length>=obj.contents.length*.95)continue;
+      d.set(N("Width"),PDFNumber.of(cw));d.set(N("Height"),PDFNumber.of(ch));d.set(N("ColorSpace"),N("DeviceRGB"));d.set(N("BitsPerComponent"),PDFNumber.of(8));
       L.context.assign(ref,PDFRawStream.of(d,nb));n++;
     }catch(e){}
   }
@@ -423,19 +423,43 @@ async function pvApplyLevel(){
   catch(e){if(PV!==me)return;me.cur=me.orig;me.note="compressione non riuscita"}
   sel.disabled=false;pvInfo();pvRender();
 }
+/* L'anteprima disegna solo le pagine vicine a quelle che si vedono e libera le altre:
+   con centinaia di pagine, tenerle tutte in memoria bloccherebbe il telefono.
+   Un <canvas> con le misure giuste ma mai disegnato occupa il suo posto senza consumare memoria. */
+let pvObs=null,pvBusy=false;const pvNeed=new Set();
+const pvBlank=(w,h)=>{const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const pvSwap=(f,c)=>{const old=f.querySelector("canvas");old.replaceWith(c);if(f.dataset.on)old.width=old.height=0};
+function pvClear(){if(pvObs)pvObs.disconnect();pvObs=null;pvNeed.clear();$("#pbody").querySelectorAll("canvas").forEach(c=>{c.width=c.height=0});$("#pbody").innerHTML=""}
+async function pvPump(){
+  if(pvBusy)return;pvBusy=true;
+  try{
+    while(pvNeed.size&&pvDoc){
+      const tok=pvTok,f=pvNeed.values().next().value;pvNeed.delete(f);if(!f.isConnected)continue;
+      const big=f.classList.contains("big"),w=big?Math.min(2400,Math.min(1100,$("#pbody").clientWidth)*Math.min(2,devicePixelRatio||1)):pvPx();
+      try{
+        const pg=await pvDoc.getPage(+f.dataset.n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(big?8:4,w/v0.width)}),c=pvBlank(v.width,v.height);
+        await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;pg.cleanup();
+        if(tok===pvTok&&f.isConnected&&!f.dataset.far){pvSwap(f,c);f.dataset.on=1}else c.width=c.height=0;
+      }catch(e){}
+    }
+  }finally{pvBusy=false}
+}
 async function pvRender(){
-  const tok=++pvTok,body=$("#pbody");body.innerHTML="";PV.rw=pvW();
+  const tok=++pvTok,body=$("#pbody");pvClear();PV.rw=pvW();
   if(pvDoc){pvDoc.destroy().catch(()=>{});pvDoc=null}
   try{
-    const doc=pvDoc=await pdfOpen(PV.cur.slice());
+    const doc=await pdfOpen(PV.cur.slice());if(tok!==pvTok){doc.destroy().catch(()=>{});return}
+    pvDoc=doc;
+    pvObs=new IntersectionObserver(es=>{
+      for(const e of es){const f=e.target;
+        if(e.isIntersecting){delete f.dataset.far;if(!f.dataset.on)pvNeed.add(f)}
+        else{f.dataset.far=1;pvNeed.delete(f);if(f.dataset.on){const c=f.querySelector("canvas");pvSwap(f,pvBlank(c.width,c.height));delete f.dataset.on}}}
+      pvPump();
+    },{root:body,rootMargin:"900px 0px"});
     for(let i=1;i<=doc.numPages;i++){
-      if(tok!==pvTok)return;
-      const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4,pvPx()/v0.width)});
-      const c=document.createElement("canvas");c.width=v.width;c.height=v.height;
-      await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
-      if(tok!==pvTok)return;
-      const f=document.createElement("figure"),cap=document.createElement("figcaption");
-      cap.textContent="pag. "+i;f.dataset.n=i;f.append(c,cap);body.append(f);
+      const pg=await doc.getPage(i);if(tok!==pvTok)return;
+      const v0=pg.getViewport({scale:1}),k=pvPx()/v0.width,f=document.createElement("figure"),cap=document.createElement("figcaption");
+      cap.textContent="pag. "+i;f.dataset.n=i;f.append(pvBlank(v0.width*k,v0.height*k),cap);body.append(f);pvObs.observe(f);
     }
   }catch(e){if(tok===pvTok)body.textContent="Anteprima non disponibile, ma il PDF è pronto: puoi scaricarlo."}
 }
@@ -467,7 +491,7 @@ async function liteCanvas(doc,p,rr,lvKey,grayOpt){
   const sc=lv?Math.min(lv.dpi/72,3000/Math.max(v1.width,v1.height)):Math.min(2.5,3000/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
   const c=document.createElement("canvas");c.width=Math.max(1,Math.ceil(v.width));c.height=Math.max(1,Math.ceil(v.height));
   const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
-  await pg.render({canvasContext:cx,viewport:v}).promise;
+  await pg.render({canvasContext:cx,viewport:v}).promise;pg.cleanup();
   if(rr&&rr.length){cx.fillStyle="#000";for(const r of rr)cx.fillRect(Math.floor(r.x*c.width)-1,Math.floor(r.y*c.height)-1,Math.ceil(r.w*c.width)+2,Math.ceil(r.h*c.height)+2)}
   if(lv&&gray){const d=cx.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=(a[i]*77+a[i+1]*150+a[i+2]*29)>>8;a[i]=a[i+1]=a[i+2]=y}cx.putImageData(d,0,0)}
   return{c,v1};
@@ -493,7 +517,7 @@ async function buildPdfNow(only,onProg){
       /* pagina oscurata o alleggerita: diventa un'immagine (con i rettangoli neri «bruciati» dentro) */
       const S=sources[p.src];if(!S.doc)throw new Error("file non leggibile: "+S.name);
       const{c,v1}=await liteCanvas(await rasterDoc(p.src,FL,RL),p,rr),lv=LITE[p.lite]||{q:.9};
-      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",lv.q)),im=await out.embedJpg(await jb.arrayBuffer());
+      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",lv.q)),im=await out.embedJpg(await jb.arrayBuffer());c.width=c.height=0;
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
       await wmApply(np,pi,0);await sigApply(out,np,p,0);await tbApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
     }
@@ -503,8 +527,8 @@ async function buildPdfNow(only,onProg){
       const pg=await S.doc.getPage(p.n),v1=pg.getViewport({scale:1}),sc=Math.min(2,2400/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc});
       const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
       const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
-      await pg.render({canvasContext:cx,viewport:v}).promise;
-      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));
+      await pg.render({canvasContext:cx,viewport:v}).promise;pg.cleanup();
+      const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));c.width=c.height=0;
       const im=await out.embedJpg(await jb.arrayBuffer());
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
       np.setRotation(degrees(p.rot));await wmApply(np,pi,p.rot);await sigApply(out,np,p,p.rot);await tbApply(out,np,p,p.rot);await txApply(out,np,k,tot,p.rot);raster++;continue;
@@ -789,7 +813,7 @@ async function exRun(){
       const pg=await doc.getPage(k),v0=pg.getViewport({scale:1}),sc=Math.min(EX.dpi/72,6000/Math.max(v0.width,v0.height)),v=pg.getViewport({scale:sc});
       const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);
       const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-      await pg.render({canvasContext:x,viewport:v}).promise;
+      await pg.render({canvasContext:x,viewport:v}).promise;pg.cleanup();
       const bl=await new Promise(r=>c.toBlob(r,mime,.9));if(!bl)throw new Error("immagine troppo grande");
       files.push({name:`${b}_p${String(ix[k-1]+1).padStart(w,"0")}.${ext}`,data:new Uint8Array(await bl.arrayBuffer()),blob:bl});
       c.width=c.height=0;
@@ -1098,13 +1122,10 @@ function pvZoomApply(){$("#pbody").style.setProperty("--pvw",PVZ.w+"px")}
 let pvZT;
 $("#pvz").addEventListener("input",e=>{PVZ.w=+e.target.value;pvZoomApply();try{localStorage.setItem("pdfmix_pvz",PVZ.w)}catch(err){}clearTimeout(pvZT);pvZT=setTimeout(()=>{if(PV&&PVZ.w>PV.rw*1.15)pvRender()},350)});
 pvZoomApply();
-$("#pbody").addEventListener("click",async e=>{
+$("#pbody").addEventListener("click",e=>{
   const f=e.target.closest("figure");if(!f||!pvDoc)return;
-  const big=f.classList.toggle("big");if(!big)return;
-  f.scrollIntoView({block:"nearest",behavior:"smooth"});
-  try{const pg=await pvDoc.getPage(+f.dataset.n),v0=pg.getViewport({scale:1}),w=Math.min(2400,Math.min(1100,$("#pbody").clientWidth)*Math.min(2,devicePixelRatio||1)),v=pg.getViewport({scale:w/v0.width});
-    const c=document.createElement("canvas");c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
-    const old=f.querySelector("canvas");if(old&&f.classList.contains("big"))old.replaceWith(c)}catch(err){}
+  if(!f.classList.toggle("big"))return;
+  f.scrollIntoView({block:"nearest",behavior:"smooth"});pvNeed.add(f);pvPump();
 });
 /* ---- menu che salgono dal basso (telefono) o finestre (computer) ---- */
 function openSheet(title,items,head){

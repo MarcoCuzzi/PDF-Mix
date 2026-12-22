@@ -42,6 +42,9 @@ async function pdfText(pg){
 /* ---------- motore OCR: nel worker sul sito, nella pagina aprendo il file dal disco ---------- */
 const OCR={w:null,ready:null,q:new Map(),id:0};
 function ocrCall(msg,tr){return new Promise((ok,ko)=>{const id=++OCR.id;OCR.q.set(id,{ok,ko});OCR.w.postMessage({...msg,id},tr||[])})}
+/* lingua delle scansioni: "ita", "eng" o "ita+eng" */
+const OLANG={ita:"Italiano",eng:"Inglese","ita+eng":"Italiano + inglese"};
+let ocrLang="ita";try{const l=localStorage.getItem("pdfmix_ocrlang");if(OLANG[l])ocrLang=l}catch(e){}
 function ocrReady(){
   if(OCR.ready)return OCR.ready;
   OCR.ready=(async()=>{
@@ -50,11 +53,10 @@ function ocrReady(){
         const w=new Worker("js/ocr-worker.js");OCR.w=w;
         w.onmessage=e=>{const r=OCR.q.get(e.data.id);if(!r)return;OCR.q.delete(e.data.id);e.data.ok?r.ok(e.data):r.ko(new Error(e.data.error))};
         w.onerror=e=>{for(const r of OCR.q.values())r.ko(new Error(e.message||"errore del riconoscimento"));OCR.q.clear()};
-        await ocrCall({type:"init"});return;
+        await ocrCall({type:"init",lang:ocrLang});return;
       }catch(e){if(OCR.w)OCR.w.terminate();OCR.w=null}
     }
     await new Promise((ok,ko)=>{const s=document.createElement("script");s.src="js/ocr-worker.js";s.onload=ok;s.onerror=()=>ko(new Error("file mancante"));document.head.appendChild(s)});
-    await self.OcrLocal.start();
   })();
   OCR.ready.catch(()=>{OCR.ready=null});
   return OCR.ready;
@@ -63,10 +65,11 @@ async function ocrPage(pg,rot){
   const v1=pg.getViewport({scale:1,rotation:rot}),sc=Math.min(4,2200/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
   const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);
   const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-  await pg.render({canvasContext:x,viewport:v}).promise;
+  await pg.render({canvasContext:x,viewport:v}).promise;pg.cleanup();
   const buf=await(await new Promise(r=>c.toBlob(r,"image/png"))).arrayBuffer();c.width=c.height=0;
   await ocrReady();
-  if(OCR.w)return(await ocrCall({type:"rec",png:buf},[buf])).text;
+  if(OCR.w)return(await ocrCall({type:"rec",lang:ocrLang,png:buf},[buf])).text;
+  await self.OcrLocal.start(ocrLang);
   await new Promise(r=>setTimeout(r,30));
   return self.OcrLocal.recognize(new Uint8Array(buf)).text;
 }
@@ -118,28 +121,35 @@ async function openReader(opt={}){
     }catch(e){setSec(i,`<h4>Pagina ${i+1}</h4><p class="lrnote">Non riesco a leggere questa pagina.</p>`)}
   }
   prog("");
-  if(!need.length)return;
-  if(!ocrOk()){
-    prog(`<b>${need.length} pagin${need.length===1?"a è un’immagine":"e sono immagini"}</b> (scansioni o foto). Per leggerle serve il riconoscimento del testo: circa 7 MB da scaricare una volta sola, poi funziona anche senza internet. Tutto resta sul tuo dispositivo. <button class="btn cool" id="lrOcrGo">🔍 Riconosci il testo</button>`);
-    $("#lrOcrGo").onclick=()=>{try{localStorage.setItem("pdfmix_ocr","1")}catch(e){}runOcr(need,tok)};
-    return;
-  }
-  runOcr(need,tok);
+  if(need.length){if(ocrOk())runOcr(need,tok);else ocrAsk(need,tok);return}
+  ocrDone(tok);
+}
+/* scelta della lingua delle scansioni, con il pulsante per avviare (o rifare) il riconoscimento */
+function ocrBar(text,label,ix,tok){
+  prog(`${text} <label>Lingua delle scansioni <select id="lrOcrL">${Object.entries(OLANG).map(([k,v])=>`<option value="${k}"${k===ocrLang?" selected":""}>${v}</option>`).join("")}</select></label> <button class="btn cool" id="lrOcrGo">${label}</button>`);
+  $("#lrOcrGo").onclick=()=>{ocrLang=$("#lrOcrL").value;try{localStorage.setItem("pdfmix_ocr","1");localStorage.setItem("pdfmix_ocrlang",ocrLang)}catch(e){}ttsStop();runOcr(ix,tok)};
+}
+function ocrAsk(need,tok){ocrBar(`<b>${need.length} pagin${need.length===1?"a è un’immagine":"e sono immagini"}</b> (scansioni o foto). Per leggerle serve il riconoscimento del testo: da 7 a 14 MB da scaricare una volta sola, secondo la lingua, poi funziona anche senza internet. Tutto resta sul tuo dispositivo.`,"🔍 Riconosci il testo",need,tok)}
+/* a lavoro finito si può rifare con un'altra lingua */
+function ocrDone(tok){
+  const ix=RIdx.filter(i=>{const p=pages[i];return p&&!p.blank&&(TXT.get(keyOf(p))||{}).kind==="ocr"});
+  if(tok!==RTok||!ix.length)return;
+  ocrBar(`✓ Testo riconosciuto in ${ix.length} pagin${ix.length===1?"a":"e"}: può contenere errori. Se è in un’altra lingua, cambiala e riprova.`,"🔍 Riconosci di nuovo",ix,tok);
 }
 async function runOcr(need,tok){
-  let k=0;
+  let k=0,fails=0;
   for(const i of need){
     if(tok!==RTok)return;
     k++;const p=pages[i];
-    prog(k===1&&!OCR.ready?`⏳ Preparo il riconoscimento del testo (la prima volta scarica circa 7 MB)…`:`⏳ Riconosco il testo: pagina ${k} di ${need.length}…`);
+    prog(k===1&&!OCR.ready?`⏳ Preparo il riconoscimento del testo (la prima volta scarica alcuni MB)…`:`⏳ Riconosco il testo: pagina ${k} di ${need.length}…`);
     try{
       const S=sources[p.src],pg=await S.doc.getPage(p.n);
       const txt=await ocrPage(pg,(pg.rotate+p.rot)%360);
       if(tok!==RTok)return;
       const r={kind:"ocr",text:tidy(txt.split("\n"))};TXT.set(keyOf(p),r);setSec(i,secHTML(i,r));
-    }catch(e){if(tok!==RTok)return;setSec(i,`<h4>Pagina ${i+1}</h4><p class="lrnote">Riconoscimento non riuscito${e&&e.message?": "+esc(e.message):""}.</p>`)}
+    }catch(e){if(tok!==RTok)return;fails++;setSec(i,`<h4>Pagina ${i+1}</h4><p class="lrnote">Riconoscimento non riuscito${e&&e.message?": "+esc(e.message):""}.</p>`)}
   }
-  if(tok===RTok)prog(`✓ Testo riconosciuto in ${need.length} pagin${need.length===1?"a":"e"}. Il riconoscimento può contenere errori.`);
+  if(!fails)ocrDone(tok);else if(tok===RTok)ocrBar(`Riconoscimento non riuscito in ${fails} pagin${fails===1?"a":"e"}.`,"🔍 Riprova",need,tok);
 }
 function closeReader(){RTok++;ttsStop();LR().classList.add("hide")}
 

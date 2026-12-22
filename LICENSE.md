@@ -22,7 +22,8 @@ Questo software incorpora e include componenti open source di terze parti, distr
 * **PDF.js** (versione 3.11.174, file `lib/pdf-*.min.js` e `lib/pdf.worker-*.min.js`) — Licenza Apache 2.0  
   *Copyright (c) 2023 Mozilla Foundation*
 * **Tesseract OCR** e **tesseract.js-core** 7.0.0 (file in `ocr/`, usati da «📖 Leggi» per riconoscere il testo delle scansioni) — Licenza Apache 2.0, vedi `ocr/LICENSE-tesseract.js-core.txt`  
-  *Modello italiano `ita.traineddata` (tessdata_fast) — Licenza Apache 2.0, Google / progetto Tesseract*
+  *Modello italiano `ita.traineddata` (tessdata_fast) — Licenza Apache 2.0, Google / progetto Tesseract*  
+  *Modello inglese `eng.traineddata` (4.0.0_best_int, dal pacchetto npm `@tesseract.js-data/eng` 1.0.0) — Licenza Apache 2.0, Google / progetto Tesseract*
 * **pako** (incluso in pdf-lib) — Licenza MIT / zlib  
   *Copyright (c) 2014–2017 Vitaly Puzrin & Andrei Tuputcyn*
 * **tslib** (incluso in pdf-lib) — Licenza Apache 2.0  
