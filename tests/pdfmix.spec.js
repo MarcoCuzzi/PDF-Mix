@@ -1,0 +1,176 @@
+/* Test automatici di PDF·MIX. Aprono l'app in un browser vero, usano le funzioni come farebbe un utente
+   e controllano il PDF finale contando i pixel di un colore. Si avviano con: cd tests && npm install && npm test */
+const {test,expect}=require("@playwright/test");
+const fs=require("fs");
+const FILE="input[type=file][multiple]";
+
+let errors,outside;
+test.beforeEach(async({context})=>{
+  errors=[];outside=[];
+  context.on("weberror",e=>errors.push(String(e.error())));
+  context.on("request",r=>{if(!/^(http:\/\/127\.0\.0\.1:8123|blob:|data:)/.test(r.url()))outside.push(r.url())});
+});
+test.afterEach(()=>{expect(errors,"errori JavaScript").toEqual([]);expect(outside,"collegamenti verso l'esterno").toEqual([])});
+
+async function open(context){
+  const page=await context.newPage();await page.goto("index.html");
+  if(await page.locator("#pbnOk").isVisible())await page.click("#pbnOk");
+  return page;
+}
+/* PDF di prova creati con pdf-lib: kind = "secret" (blocco rosso), "form" (campo «nome»), "photo" (JPEG pesante) */
+async function make(page,kind){
+  return Buffer.from(await page.evaluate(async kind=>{
+    const d=await PDFLib.PDFDocument.create(),p=d.addPage([595,842]);
+    if(kind==="secret"){p.drawRectangle({x:60,y:740,width:200,height:50,color:PDFLib.rgb(1,0,0)});d.addPage([595,842])}
+    if(kind==="form"){const f=d.getForm().createTextField("nome");f.addToPage(p,{x:60,y:700,width:300,height:30})}
+    if(kind==="photo"){
+      const c=document.createElement("canvas");c.width=2000;c.height=1500;const x=c.getContext("2d"),im=x.createImageData(2000,1500);let s=1;
+      for(let i=0;i<im.data.length;i++){s=s*16807%2147483647;im.data[i]=i%4===3?255:s%256}x.putImageData(im,0,0);
+      const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.95));p.drawImage(await d.embedJpg(await b.arrayBuffer()),{x:0,y:0,width:595,height:446});d.addPage([595,842]);
+    }
+    return[...await d.save()];
+  },kind));
+}
+async function add(page,kind,name=kind+".pdf"){
+  const n=await page.evaluate(()=>pages.length);
+  await page.setInputFiles(FILE,{name,mimeType:"application/pdf",buffer:await make(page,kind)});
+  await expect.poll(()=>page.evaluate(()=>pages.length)).toBeGreaterThan(n);
+}
+/* per ogni pagina del PDF finale: pixel del colore cercato e loro centro (0-1), con la pagina girata di "turn" gradi rispetto a come si vede */
+const look=(page,color,turn=0)=>page.evaluate(async([color,turn])=>{
+  const d=await pdfOpen((await buildPdf()).bytes.slice()),out=[];
+  for(let i=1;i<=d.numPages;i++){
+    const pg=await d.getPage(i),v=pg.getViewport({scale:1,rotation:((pg.rotate+turn)%360+360)%360}),c=document.createElement("canvas");
+    c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x,viewport:v}).promise;
+    const a=x.getImageData(0,0,c.width,c.height).data;let n=0,sx=0,sy=0;
+    for(let k=0;k<a.length;k+=4){const r=a[k],g=a[k+1],b=a[k+2];
+      if(color==="red"?r>180&&g<90&&b<90:color==="green"?g>130&&r<90&&b<90:r<130&&g<130&&b<130){n++;sx+=k/4%c.width;sy+=Math.floor(k/4/c.width)}}
+    out.push({n,x:n?sx/n/c.width:0,y:n?sy/n/c.height:0});
+  }
+  return out;
+},[color,turn]);
+const count=async(page,color)=>(await look(page,color)).map(p=>p.n);
+const act=(page,a,i=0)=>page.evaluate(([a,i])=>doAct(pages[i].id,a),[a,i]);
+async function drag(page,sel,x0,y0,x1,y1){
+  const b=await page.locator(sel).boundingBox();
+  await page.mouse.move(b.x+b.width*x0,b.y+b.height*y0);await page.mouse.down();
+  await page.mouse.move(b.x+b.width*x1,b.y+b.height*y1,{steps:5});await page.mouse.up();
+}
+/* oscura il blocco rosso della prima pagina, con il mouse */
+async function redact(page){await page.click("#rdbtn");await page.waitForTimeout(300);await drag(page,"#rdov",.08,.05,.48,.14);await page.click("#rdx")}
+const addSign=page=>page.evaluate(()=>{const c=document.createElement("canvas");c.width=200;c.height=100;const x=c.getContext("2d");x.fillStyle="#00b400";x.fillRect(0,0,200,100);SIG.list.push({id:"t",cv:c,ar:2,url:c.toDataURL()});renderSigs()});
+const close=(a,b)=>{expect(Math.abs(a.x-b.x)).toBeLessThan(.012);expect(Math.abs(a.y-b.y)).toBeLessThan(.012)};
+const undo=page=>page.evaluate(()=>undo());
+
+test.describe("oscuramento",()=>{
+  test("copre il dato anche dopo ogni rotazione",async({context})=>{
+    const p=await open(context);await add(p,"secret");expect((await count(p,"red"))[0]).toBeGreaterThan(5000);
+    await redact(p);expect((await count(p,"red"))[0]).toBe(0);
+    for(let i=0;i<4;i++){await act(p,"cw");expect((await count(p,"red"))[0],`giro ${i+1}`).toBe(0)}
+  });
+  test("disegnato su una pagina già ruotata, resta giusto se la si raddrizza",async({context})=>{
+    const p=await open(context);await add(p,"secret");await act(p,"cw");
+    await p.click("#rdbtn");await p.waitForTimeout(300);await drag(p,"#rdov",.85,.08,.96,.48);await p.click("#rdx");
+    expect((await count(p,"red"))[0]).toBe(0);await act(p,"ccw");expect((await count(p,"red"))[0]).toBe(0);
+  });
+  test("vale anche per la copia della pagina",async({context})=>{
+    const p=await open(context);await add(p,"secret");await redact(p);await act(p,"dup");
+    expect(await count(p,"red")).toEqual([0,0,0]);
+  });
+});
+
+test.describe("testi e firme",()=>{
+  for(const lite of[false,true])test("seguono il foglio quando ruota"+(lite?" (pagina alleggerita)":""),async({context})=>{
+    const p=await open(context);await add(p,"form");await addSign(p);
+    if(lite)await p.evaluate(()=>{pages[0]={...pages[0],lite:"hi"};render()});
+    await p.evaluate(()=>{SIG.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});TB.push({id:++tbUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
+    const s0=(await look(p,"green"))[0],t0=(await look(p,"red"))[0];expect(s0.n).toBeGreaterThan(5000);expect(t0.n).toBeGreaterThan(300);
+    for(let i=1;i<4;i++){
+      await act(p,"cw");
+      const s=(await look(p,"green",-90*i))[0],t=(await look(p,"red",-90*i))[0];   /* si riguarda il foglio dritto */
+      close(s,s0);close(t,t0);expect(Math.abs(s.n-s0.n)/s0.n).toBeLessThan(.05);
+    }
+  });
+  test("l'editor mostra e sposta la firma dove finisce nel PDF, anche a pagina girata",async({context})=>{
+    const p=await open(context);await add(p,"form");await addSign(p);
+    await p.evaluate(()=>{SIG.items.push({id:"i1",sid:"t",pid:pages[0].id,o:0,cx:.7,cy:.8,w:.3});TB.push({id:++tbUid,pid:pages[0].id,o:0,x:.2,y:.5,t:"MMMMMM",size:30,color:"#ff0000"});render()});
+    await act(p,"cw");
+    const mid=async(ov,el)=>{const o=await p.locator(ov).boundingBox(),b=await p.locator(el).boundingBox();return{x:(b.x+b.width/2-o.x)/o.width,y:(b.y+b.height/2-o.y)/o.height,w:b.width/o.width}};
+    await p.evaluate(()=>openPl());await p.waitForTimeout(400);
+    close(await mid("#plov",".sgi img"),(await look(p,"green"))[0]);
+    const m=await mid("#plov",".sgi img");await drag(p,"#plov",m.x,m.y,.5,.4);
+    const m2=await mid("#plov",".sgi img");close(m2,{x:.5,y:.4});close(m2,(await look(p,"green"))[0]);await p.click("#plx");
+    await p.click("#tbbtn");await p.waitForTimeout(400);
+    const t=await mid("#tbov","#tbov .ti");close(t,(await look(p,"red"))[0]);
+    await drag(p,"#tbov",t.x,t.y,.6,.6);close(await mid("#tbov","#tbov .ti"),(await look(p,"red"))[0]);
+  });
+});
+
+test.describe("Indietro",()=>{
+  test("annulla e ripristina oscuramento, testo, firma e modulo",async({context})=>{
+    const p=await open(context);await add(p,"secret");await add(p,"form");await addSign(p);
+    const st=()=>p.evaluate(()=>[[...RD.values()].flat().length,TB.length,SIG.items.length,(FV.get(1)||new Map()).get("nome")||""]);
+    await redact(p);
+    await p.click("#tbbtn");await p.fill("#tbIn","ciao");await p.click("#tbAdd");await p.click("#tbx");
+    await p.evaluate(()=>openPl());await p.click("#plsig [data-sid]");await p.click("#plx");
+    await p.click("#fmbtn");await p.fill("#fmlist input[type=text]","MARIO");await p.click("#fmx");
+    expect(await st()).toEqual([1,1,1,"MARIO"]);
+    await undo(p);expect(await st()).toEqual([1,1,1,""]);
+    await undo(p);expect(await st()).toEqual([1,1,0,""]);
+    await undo(p);expect(await st()).toEqual([1,0,0,""]);
+    await undo(p);expect(await st()).toEqual([0,0,0,""]);expect(await p.evaluate(()=>pages.length)).toBe(3);
+    for(let i=0;i<4;i++)await p.evaluate(()=>redo());expect(await st()).toEqual([1,1,1,"MARIO"]);
+  });
+  test("aprire e chiudere una finestra senza cambiare niente non aggiunge passi",async({context})=>{
+    const p=await open(context);await add(p,"secret");const n=await p.evaluate(()=>hist.length);
+    await p.click("#rdbtn");await p.click("#rdx");await p.click("#tbbtn");await p.click("#tbx");
+    expect(await p.evaluate(()=>hist.length)).toBe(n);
+  });
+});
+
+test.describe("PDF finale",()=>{
+  test("le pagine alleggerite conservano i campi compilati",async({context})=>{
+    const p=await open(context);await add(p,"form");
+    await p.evaluate(()=>{pages[0]={...pages[0],lite:"hi"}});const empty=(await count(p,"dark"))[0];
+    await p.evaluate(()=>setField(0,"nome","MARIO ROSSI MARIO"));expect((await count(p,"dark"))[0]).toBeGreaterThan(empty+50);
+  });
+  test("modificare le pagine durante la creazione non cambia il risultato",async({context})=>{
+    const p=await open(context);await add(p,"secret");
+    expect(await p.evaluate(async()=>{for(let i=0;i<4;i++)pages.push(...pages.map(q=>({...q,id:++uid})));const r=buildPdf();setTimeout(()=>pages.splice(0,3),5);return(await r).count})).toBe(32);
+  });
+  test("«Dividi» rispetta il peso scelto",async({context})=>{
+    const p=await open(context);await add(p,"photo");const size=async lv=>{
+      await p.click("#splitbtn");await p.check('input[name=dvm][value=every]');await p.fill("#dvn","5");await p.selectOption("#dvq",lv);
+      const[d]=await Promise.all([p.waitForEvent("download"),p.click("#dvok")]);return fs.statSync(await d.path()).size};
+    const full=await size("none"),small=await size("lo");expect(small).toBeLessThan(full*.4);
+  });
+});
+
+test.describe("salvataggio sul dispositivo",()=>{
+  for(const how of["resize","hidden"])test(`«Riprendi il lavoro» non perde niente (${how})`,async({context})=>{
+    const p=await open(context);await add(p,"secret");await p.waitForTimeout(800);await p.reload();await expect(p.locator("#asr")).toBeVisible();
+    if(how==="resize")await p.setViewportSize({width:850,height:1000});
+    else await p.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"))});
+    await p.waitForTimeout(800);await p.click("#asrYes");await expect.poll(()=>p.evaluate(()=>pages.length)).toBe(2);
+  });
+  test("dopo «Svuota» il vecchio file non torna su disco",async({context})=>{
+    const p=await open(context);await add(p,"secret");await p.waitForTimeout(600);await p.click("#clear");await p.waitForTimeout(600);await add(p,"form");
+    await expect.poll(()=>p.evaluate(async()=>(await IDB.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["form.pdf"]);
+  });
+  test("due schede non si sovrascrivono",async({context})=>{
+    const a=await open(context);await add(a,"secret");await a.waitForTimeout(600);
+    const b=await open(context);await expect(b.locator("#asTag")).toContainText("non salvato");await add(b,"form");await b.waitForTimeout(600);
+    expect(await a.evaluate(async()=>(await IDB.run("files","readonly",s=>s.getAll())).map(f=>f.name))).toEqual(["secret.pdf"]);
+  });
+  test("in modalità anonima non resta niente, nemmeno le firme",async({context})=>{
+    const p=await open(context);await p.click("#anon");await add(p,"secret");await addSign(p);await p.evaluate(()=>sigPersist());await p.waitForTimeout(600);
+    expect(await p.evaluate(async()=>[(await IDB.run("files","readonly",s=>s.getAll())).length,localStorage.pdfmix_sigs??null,localStorage.pdfmix_state??null])).toEqual([0,null,null]);
+  });
+});
+
+test("gli strumenti per agenti non possono inserire HTML nella pagina",async({context})=>{
+  const p=await open(context);await add(p,"secret");
+  await p.evaluate(()=>pdfmix.call("add_text",{position:1,text:"<b class=hack>",x:.1,y:.1,color:'red"><b class="hack">'}));
+  await p.click("#tbbtn");await expect(p.locator("#tbov .ti")).toHaveCount(1);await expect(p.locator(".hack")).toHaveCount(0);
+});

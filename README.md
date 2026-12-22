@@ -59,6 +59,7 @@ fonts/              font Caveat e Space Mono (woff2) e relative licenze OFL
 _headers            cache lunga su Cloudflare Pages per librerie e font
 manifest.webmanifest e sw.js   app installabile (PWA) e funzionamento senza internet
 icons/              icone dell'app e del browser
+tests/              test automatici (Playwright), non servono per usare l'app
 ```
 
 Per migliorare solo il telefono o solo il computer basta toccare il suo file CSS.
@@ -71,6 +72,18 @@ la falla CVE-2024-4367 è chiusa con `isEvalSupported:false`, e una Content-Secu
 `eval` e qualsiasi collegamento verso altri siti, anche aprendo il file dal disco.
 Per aggiornare pdf.js cambia il numero di versione nel nome dei file in `lib/`
 e nei riferimenti in `index.html` e `js/app.js`, così i browser scaricano la versione nuova.
+
+## 🧪 Test
+
+```bash
+cd tests
+npm install
+npx playwright install chromium
+npm test
+```
+
+Aprono l'app in un browser vero e controllano il PDF finale: oscuramento, rotazioni, firme, «Indietro», salvataggio,
+modalità anonima. Partono da soli su GitHub a ogni modifica (`.github/workflows/test.yml`). Serve anche Python 3, per il server locale.
 
 ## ⚖️ Licenza e Proprietà Intellettuale
 Copyright © 2026 Marco Cuzzi (Github: @MarcoCuzzi). Tutti i diritti riservati.
