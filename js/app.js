@@ -1,15 +1,14 @@
 /* PDF·MIX — codice dell'app. Le librerie sono in lib/, lo stile in css/style.css */
 const $=s=>document.querySelector(s);
 const BW=150,BH=190;
-const SEL=new Set(),RD=new Map(),FV=new Map(),AS={on:false,saved:0,hinted:false};let TB=[],tbUid=0;let selMode=false,selAnchor=null;
-let sources=[],pages=[],uid=0,dragId=null,raf=0,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
+const SEL=new Set(),RD=new Map(),FV=new Map(),AS={on:false,files:null,hold:true,other:false};let TB=[],tbUid=0;let selMode=false,selAnchor=null;
+let sources=[],pages=[],uid=0,dragId=null,hist=[],fut=[],rowDef=0,sizes=[],hintUndo=false,grpSeen=false;const TH={};
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker-3.11.174.min.js"}catch(e){}
 /* il worker di pdf.js parte subito, così al primo PDF è già scaricato e pronto */
 let PW=null;try{PW=new pdfjsLib.PDFWorker()}catch(e){}
 const pdfOpen=(data,password)=>{const o={data,isEvalSupported:false};if(password)o.password=password;if(PW&&!PW.destroyed)o.worker=PW;return pdfjsLib.getDocument(o).promise};
-const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
-function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
 
 /* ---- immagini e foto → pagine PDF ---- */
 const IM={fmt:"a4",margin:18};
@@ -56,9 +55,15 @@ async function openSource(name,buf,img){
   }
   return{si,doc,n};
 }
-async function addFiles(files){
+/* i file si aggiungono uno alla volta (le aggiunte si mettono in coda) e solo dopo che l'utente ha deciso
+   se riprendere il lavoro salvato: così gli indici di "sources" non si mescolano mai */
+AS.ready=new Promise(r=>{AS.go=r});
+let addQ=AS.ready;
+function addFiles(files){const r=addQ.then(()=>addFilesNow(files));addQ=r.catch(()=>{});return r}
+async function addFilesNow(files){
   let committed=false;
   for(const f of files){
+    const n0=sources.length;
     const img=!isPdf(f)&&isImg(f);
     if(!isPdf(f)&&!img){toast(`«${f.name}» non è un PDF né un’immagine JPG o PNG`);continue}
     try{
@@ -69,9 +74,8 @@ async function addFiles(files){
       for(let i=1;i<=n;i++){const p={id:++uid,src:si,n:i,rot:0};pages.push(p);mine.push(p)}
       render();
       if(doc)tqAdd(doc,mine);
-    }catch(e){toast(img?`Non riesco a leggere l’immagine «${f.name}» (formato non supportato?)`:`Non riesco a leggere «${f.name}» (protetto o danneggiato?)`)}
+    }catch(e){if(!pages.some(p=>p.src>=n0))sources.length=n0;fmSyncBtn();toast(img?`Non riesco a leggere l’immagine «${f.name}» (formato non supportato?)`:`Non riesco a leggere «${f.name}» (protetto o danneggiato?)`)}
   }
-  asHint();
 }
 /* coda delle miniature: più worker in parallelo (uno per core, max 3), prima quelle visibili */
 /* sul telefono al massimo 2 miniature alla volta: il disegno avviene anche sulla pagina e non deve rubare fluidità */
@@ -201,6 +205,16 @@ function act(id,a){
   const T={cw:`Ruota ${w} di 90° a destra`,ccw:`Ruota ${w} di 90° a sinistra`,del:`Elimina ${w}`,dup:`Duplica ${w}: ne verrà creata una copia subito dopo`,l:`Sposta ${w} indietro, dalla posizione ${n} alla ${n-1}`,r:`Sposta ${w} avanti, dalla posizione ${n} alla ${n+1}`};
   guard(T[a],()=>doAct(id,a));
 }
+/* copia di una pagina: porta con sé oscuramenti, testi e firme (senza, i dati coperti tornerebbero visibili nella copia) */
+function clonePage(p){
+  const q={...p,id:++uid};
+  if(RD.has(p.id))RD.set(q.id,RD.get(p.id).map(r=>({...r})));
+  for(const t of TB.filter(t=>t.pid===p.id))TB.push({...t,id:++tbUid,pid:q.id});
+  for(const i of SIG.items.filter(i=>i.pid===p.id))SIG.items.push({...i,id:"i"+(++uid),pid:q.id});
+  return q;
+}
+/* testi e firme restano dove si vedono sullo schermo: se la pagina gira, vanno ricontrollati */
+function rotNote(ids){if(TB.some(t=>ids.has(t.pid))||SIG.items.some(i=>ids.has(i.pid)))toast("Pagina ruotata: controlla la posizione dei testi e delle firme")}
 function doAct(id,a){
   const i=pages.findIndex(p=>p.id===id),p=pages[i];if(!p)return;
   if(a==="l")return move(i,i-1);
@@ -209,8 +223,8 @@ function doAct(id,a){
   if(a==="cw")pages[i]={...p,rot:(p.rot+90)%360};
   else if(a==="ccw")pages[i]={...p,rot:(p.rot+270)%360};
   else if(a==="del"){pages.splice(i,1);if(r>=0)sizes[r]--}
-  else if(a==="dup"){pages.splice(i+1,0,{...p,id:++uid});if(r>=0)sizes[r]++}
-  render();
+  else if(a==="dup"){pages.splice(i+1,0,clonePage(p));if(r>=0)sizes[r]++}
+  render();if(a==="cw"||a==="ccw")rotNote(new Set([id]));
 }
 $("#grid").addEventListener("click",e=>{
   const rs=e.target.closest("[data-rs]");
@@ -259,11 +273,12 @@ function doBulk(a){
   const ids=new Set(selIdx().map(i=>pages[i].id)),n=ids.size;if(!n)return;commit();
   if(a==="cw"||a==="ccw"){const d=a==="cw"?90:270;pages=pages.map(p=>ids.has(p.id)?{...p,rot:(p.rot+d)%360}:p)}
   else if(a==="del"){pages=pages.filter(p=>!ids.has(p.id));SEL.clear();hintUndo=true}
-  else if(a==="dup"){const out=[];for(const p of pages){out.push(p);if(ids.has(p.id))out.push({...p,id:++uid})}pages=out}
+  else if(a==="dup"){const out=[];for(const p of pages){out.push(p);if(ids.has(p.id))out.push(clonePage(p))}pages=out}
   else if(a==="first"||a==="last"){MOVED=new Set(ids);const s=pages.filter(p=>ids.has(p.id)),o=pages.filter(p=>!ids.has(p.id));pages=a==="first"?[...s,...o]:[...o,...s]}
   render();
   const m=n===1?"1 pagina":n+" pagine";
   toast({cw:`↻ Ruotate ${m}`,ccw:`↺ Ruotate ${m}`,dup:`⧉ Duplicate ${m}`,first:`⇤ ${m} all’inizio`,last:`⇥ ${m} in fondo`,del:`✕ Eliminate ${m}. ↶ Indietro per recuperarle`}[a]);
+  if(a==="cw"||a==="ccw")rotNote(ids);
 }
 $("#selbar").addEventListener("click",e=>{const b=e.target.closest("[data-b]");if(b&&!b.disabled)bulk(b.dataset.b)});
 $("#selbtn").onclick=()=>{selMode=!selMode;if(!selMode)SEL.clear();selSync()};
@@ -435,9 +450,9 @@ const LITE={
 };
 /* disegna la pagina p su un canvas: con l'alleggerimento usa la sua risoluzione (ed eventualmente il grigio),
    altrimenti la qualità alta usata per l'oscuramento; rr = rettangoli neri da bruciare */
-async function liteCanvas(S,p,rr,lvKey,grayOpt){
+async function liteCanvas(doc,p,rr,lvKey,grayOpt){
   const lv=LITE[lvKey||p.lite],gray=grayOpt!==undefined?grayOpt:!!p.gray;
-  const pg=await S.doc.getPage(p.n),rot=(pg.rotate+p.rot)%360,v1=pg.getViewport({scale:1,rotation:rot});
+  const pg=await doc.getPage(p.n),rot=(pg.rotate+p.rot)%360,v1=pg.getViewport({scale:1,rotation:rot});
   const sc=lv?Math.min(lv.dpi/72,3000/Math.max(v1.width,v1.height)):Math.min(2.5,3000/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:sc,rotation:rot});
   const c=document.createElement("canvas");c.width=Math.max(1,Math.ceil(v.width));c.height=Math.max(1,Math.ceil(v.height));
   const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,c.height);
@@ -447,21 +462,26 @@ async function liteCanvas(S,p,rr,lvKey,grayOpt){
   return{c,v1};
 }
 /* costruisce un PDF con le pagine del lavoro (tutte, o solo le posizioni in "only") */
-async function buildPdf(only,onProg){
-  const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create({updateMetadata:!MD.clean}),cache={};let raster=0;
+/* una costruzione alla volta: filigrana, font e firme incorporate sono condivisi */
+let buildQ=Promise.resolve();
+function buildPdf(only,onProg){const r=buildQ.then(()=>buildPdfNow(only,onProg));buildQ=r.catch(()=>{});return r}
+async function buildPdfNow(only,onProg){
+  const list=pages.slice();   /* fotografia dell'ordine: le modifiche fatte intanto non toccano questo PDF */
+  const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.create({updateMetadata:!MD.clean});let raster=0;
   if(MD.title.trim())out.setTitle(MD.title.trim());if(MD.author.trim())out.setAuthor(MD.author.trim());
   W=null;SIG.emb={};
   if(WM.on){const c=await wmCanvas();if(!c)throw new Error("filigrana attiva ma senza testo o immagine");const bl=await new Promise(r=>c.toBlob(r,"image/png"));W={img:await out.embedPng(await bl.arrayBuffer()),w:c.width,h:c.height}}
-  const tot=only?only.size:pages.length;let k=-1;TXF=null;TBF=null;const FL=new Map(),fieldTops=new Set();
-  for(const [pi,p] of pages.entries()){
+  const tot=only?only.size:list.length;let k=-1;TXF=null;TBF=null;const FL=new Map(),RL=new Map(),fieldTops=new Set();
+  try{
+  for(const [pi,p] of list.entries()){
     if(only&&!only.has(pi))continue;
     k++;if(onProg)onProg(k+1,tot);if(k%3===2)await new Promise(r=>setTimeout(r));
     if(p.blank){const pg=out.addPage(blankSize(pi));pg.setRotation(degrees(p.rot));await wmApply(pg,pi,p.rot);await sigApply(out,pg,p,p.rot);await tbApply(out,pg,p,p.rot);await txApply(out,pg,k,tot,p.rot);continue}
-    const rr=RD.get(p.id);
-    if((rr&&rr.length)||p.lite){
+    const rr=rdRects(p);
+    if(rr.length||p.lite){
       /* pagina oscurata o alleggerita: diventa un'immagine (con i rettangoli neri «bruciati» dentro) */
       const S=sources[p.src];if(!S.doc)throw new Error("file non leggibile: "+S.name);
-      const{c,v1}=await liteCanvas(S,p,rr),lv=LITE[p.lite]||{q:.9};
+      const{c,v1}=await liteCanvas(await rasterDoc(p.src,FL,RL),p,rr),lv=LITE[p.lite]||{q:.9};
       const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",lv.q)),im=await out.embedJpg(await jb.arrayBuffer());
       const np=out.addPage([v1.width,v1.height]);np.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
       await wmApply(np,pi,0);await sigApply(out,np,p,0);await tbApply(out,np,p,0);await txApply(out,np,k,tot,0);raster++;continue;
@@ -482,6 +502,7 @@ async function buildPdf(only,onProg){
     const ex=cp.getRotation().angle;cp.setRotation(degrees((ex+p.rot)%360));
     out.addPage(cp);await wmApply(cp,pi,ex+p.rot);await sigApply(out,cp,p,ex+p.rot);await tbApply(out,cp,p,ex+p.rot);await txApply(out,cp,k,tot,ex+p.rot);
   }
+  }finally{for(const d of RL.values())d.destroy().catch(()=>{})}
   if(fieldTops.size){try{const af=out.catalog.getOrCreateAcroForm();for(const r of fieldTops)af.addField(r);af.dict.set(PDFLib.PDFName.of("NeedAppearances"),PDFLib.PDFBool.True)}catch(e){}}
   const bytes=await out.save({updateFieldAppearances:false});
   if(!bytes||bytes.length<200||!out.getPageCount())throw new Error("il file risultante è vuoto");
@@ -663,7 +684,7 @@ function fileMeta(S){
 $("#mdShow").onclick=()=>{
   const box=$("#mdlist");box.classList.remove("hide");
   if(!sources.length){box.textContent="Aggiungi prima dei file.";return}
-  box.innerHTML=sources.map(S=>{const m=fileMeta(S),e=Object.entries(m);return `<div class="mf"><b>${esc(S.name)}</b>${S.img?" <small>(da immagine)</small>":""}${e.length?`<dl>${e.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"<div><small>Nessuna informazione nascosta trovata.</small></div>"}</div>`}).join("")+"<small>Nel PDF finale non passano autore, titolo, date e programmi dei file originali. Le note e i link restano sulle pagine.</small>";
+  box.innerHTML=sources.filter(S=>!S.dead).map(S=>{const m=fileMeta(S),e=Object.entries(m);return `<div class="mf"><b>${esc(S.name)}</b>${S.img?" <small>(da immagine)</small>":""}${e.length?`<dl>${e.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"<div><small>Nessuna informazione nascosta trovata.</small></div>"}</div>`}).join("")+"<small>Nel PDF finale non passano autore, titolo, date e programmi dei file originali. Le note e i link restano sulle pagine.</small>";
 };
 /* ---- oscuramento: rettangoli neri per pagina, in frazioni della pagina come si vede ---- */
 let rdCur=0,rdTok=0,rdTask=null,rdDraw=null;
@@ -675,8 +696,17 @@ function openRd(){
 }
 function closeRd(){rdTok++;$("#rd").classList.add("hide");render()}
 function rdStep(d){let i=rdCur;do{i+=d}while(i>=0&&i<pages.length&&pages[i].blank);if(i>=0&&i<pages.length){rdCur=i;rdPage()}}
+/* ogni rettangolo ricorda la rotazione che aveva la pagina quando è stato disegnato (r.o):
+   qui si riporta alla rotazione di adesso, così copre sempre lo stesso punto del foglio */
+function rdRects(p){
+  return(RD.get(p.id)||[]).map(r=>{
+    let{x,y,w,h}=r;
+    for(let k=(((p.rot-(r.o??p.rot))%360+360)%360)/90;k>0;k--)[x,y,w,h]=[1-y-h,x,h,w];
+    return{x,y,w,h};
+  });
+}
 function rdBoxes(){
-  const p=pages[rdCur],rr=p?RD.get(p.id)||[]:[];
+  const p=pages[rdCur],rr=p?rdRects(p):[];
   $("#rdov").innerHTML=rr.map((r,k)=>`<div class="rr" style="left:${r.x*100}%;top:${r.y*100}%;width:${r.w*100}%;height:${r.h*100}%"><button data-k="${k}" aria-label="Togli questo rettangolo">✕</button></div>`).join("");
   $("#rdCnt").textContent=rr.length?`${rr.length} rettangol${rr.length===1?"o":"i"} su questa pagina`:"";
 }
@@ -704,7 +734,7 @@ $("#rdov").addEventListener("pointermove",e=>{
 });
 const rdEnd=e=>{
   if(!rdDraw)return;const{a,b}=rdDraw;rdDraw=null;
-  const r={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)},p=pages[rdCur];
+  const r={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)},p=pages[rdCur];if(p)r.o=p.rot;
   if(p&&r.w>.01&&r.h>.005){RD.set(p.id,[...(RD.get(p.id)||[]),r])}
   rdBoxes();
 };
@@ -875,6 +905,13 @@ async function libOf(si,FL){
   for(const pg of D.getPages()){const an=pg.node.Annots();if(!an)continue;for(let i=an.size()-1;i>=0;i--){const r=an.get(i);if(r instanceof PDFLib.PDFRef&&!D.context.lookup(r))an.remove(i)}}
   FL.set(si,D);return D;
 }
+/* documento da disegnare per le pagine che diventano immagine: con i campi del modulo già compilati, se ce ne sono */
+async function rasterDoc(si,FL,RL){
+  const S=sources[si],vals=FV.get(si);
+  if(!S.nf||!vals||!vals.size)return S.doc;
+  if(!RL.has(si))RL.set(si,await pdfOpen(await(await libOf(si,FL)).save({updateFieldAppearances:false})));
+  return RL.get(si);
+}
 /* campi da registrare nel modulo del PDF finale, se restano compilabili */
 function widgetTops(out,page,set){
   const P=PDFLib.PDFName,an=page.node.Annots();if(!an)return;
@@ -914,87 +951,117 @@ function pwDone(v){$("#pw").classList.add("hide");const r=pwRes;pwRes=null;$("#p
 $("#pwf").onsubmit=e=>{e.preventDefault();pwDone($("#pwIn").value)};
 $("#pwno").onclick=()=>pwDone(null);
 /* ---- avviso prima di chiudere o ricaricare la pagina con del lavoro aperto ---- */
-window.addEventListener("beforeunload",e=>{if(pages.length&&!AS.on){e.preventDefault();e.returnValue=""}});
-/* ---- ricorda il lavoro: salvataggio automatico in IndexedDB, solo se l'utente lo attiva ---- */
+window.addEventListener("beforeunload",e=>{if(pages.length&&!(AS.on&&!AS.other)){e.preventDefault();e.returnValue=""}});
+/* ---- ricorda il lavoro: salvataggio automatico in IndexedDB, attivo tranne che in modalità anonima ----
+   - AS.hold: finché l'utente non ha risposto a «Riprendi il lavoro?» non si scrive niente, altrimenti si cancellerebbe;
+   - AS.other: PDF·MIX è già aperto in un'altra scheda, che è l'unica a salvare (due schede si sovrascriverebbero);
+   - AS.files: indici dei file già su disco (null = da verificare: al primo salvataggio si riparte da zero). */
 const IDB={db:null,
   open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open("pdfmix",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("kv");d.createObjectStore("files")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
   async run(store,mode,fn){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction(store,mode),st=t.objectStore(store);let res;const q=fn(st);if(q)q.onsuccess=()=>{res=q.result};t.oncomplete=()=>ok(res);t.onerror=t.onabort=()=>ko(t.error)})},
-  get(s,k){return this.run(s,"readonly",st=>st.get(k))},put(s,k,v){return this.run(s,"readwrite",st=>st.put(v,k))},clear(s){return this.run(s,"readwrite",st=>st.clear())}
+  get(s,k){return this.run(s,"readonly",st=>st.get(k))},put(s,k,v){return this.run(s,"readwrite",st=>st.put(v,k))},del(s,k){return this.run(s,"readwrite",st=>st.delete(k))},clear(s){return this.run(s,"readwrite",st=>st.clear())}
 };
 AS.on=true;try{AS.on=localStorage.getItem("pdfmix_anon")!=="1"}catch(e){}
-const AS_DAYS=7;
+const AS_DAYS=7,AS_OTHER="PDF·MIX è già aperto in un’altra scheda: il lavoro di questa scheda non viene salvato. Chiudi l’altra e ricarica per salvarlo.";
 let asT=null,asBusy=false,asAgain=false,asWarned=false;
-function asSave(){if(!AS.on)return;clearTimeout(asT);asT=setTimeout(asWrite,300)}
+const asCan=()=>AS.on&&!AS.hold&&!AS.other;
+async function asWipe(){await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}AS.files=new Set()}
+function asSave(){if(!asCan())return;clearTimeout(asT);asT=setTimeout(asWrite,300)}
 function asState(){
   const wm={...WM};delete wm.cv;if(WM.kind==="image"&&WM.cv){try{wm.img=WM.cv.toDataURL("image/png")}catch(e){}}
   return{v:1,t:Date.now(),nsrc:sources.length,names:sources.map(S=>S.name),pages,uid,rowDef,sizes,fname:$("#fname").value,
     TB,tbUid,RD:[...RD],sig:SIG.items,FV:[...FV].map(([k,m])=>[k,[...m]]),FM:{...FM},TX:{...TX},WM:wm,MD:{title:MD.title,author:MD.author},CMP:CMP.level};
 }
 async function asWrite(){
-  if(!AS.on)return;if(asBusy){asAgain=true;return}asBusy=true;
+  if(!asCan())return;if(asBusy){asAgain=true;return}asBusy=true;
   try{
-    if(!pages.length){await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){};AS.saved=0}
+    if(!pages.length)await asWipe();
     else{
-      for(let i=AS.saved;i<sources.length;i++){const S=sources[i];await IDB.put("files",i,{name:S.name,buf:S.buf,img:!!S.img})}
-      AS.saved=sources.length;await IDB.put("kv","state",asState());
+      /* su disco restano solo i file usati dalle pagine di adesso: quelli tolti o svuotati si cancellano */
+      if(!AS.files){await IDB.clear("files");AS.files=new Set()}
+      const st=asState(),done=AS.files,need=new Set(pages.filter(p=>!p.blank).map(p=>p.src));
+      for(const i of need)if(!done.has(i)){const F=sources[i];await IDB.put("files",i,{name:F.name,buf:F.buf,img:!!F.img});done.add(i)}
+      await IDB.put("kv","state",st);
+      for(const i of [...done])if(!need.has(i)){await IDB.del("files",i);done.delete(i)}
     }
   }catch(e){if(!asWarned){asWarned=true;toast("⚠ Non riesco a salvare il lavoro su questo dispositivo (spazio pieno?)")}}
   finally{asBusy=false;if(asAgain){asAgain=false;asSave()}}
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&AS.on){asQuick();clearTimeout(asT);asWrite()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&asCan()){asQuick();clearTimeout(asT);asWrite()}});
 /* alla chiusura l'IndexedDB può non fare in tempo: lo stato (piccolo) va anche in localStorage, in modo sincrono */
-function asQuick(){if(!AS.on)return;try{if(!pages.length){localStorage.removeItem("pdfmix_state");return}const st=asState();if(st.WM)delete st.WM.img;st.quick=1;localStorage.setItem("pdfmix_state",JSON.stringify(st))}catch(e){}}
-window.addEventListener("pagehide",()=>{if(AS.on){asQuick();clearTimeout(asT);asWrite()}});
+function asQuick(){if(!asCan())return;try{if(!pages.length){localStorage.removeItem("pdfmix_state");return}const st=asState();if(st.WM)delete st.WM.img;st.quick=1;localStorage.setItem("pdfmix_state",JSON.stringify(st))}catch(e){}}
+window.addEventListener("pagehide",()=>{if(asCan()){asQuick();clearTimeout(asT);asWrite()}});
 async function asSetOn(on,quiet){
   AS.on=on;try{localStorage.setItem("pdfmix_anon",on?"0":"1")}catch(e){}asUi();
-  if(on){AS.saved=0;asSave();if(!quiet)toast("💾 Il lavoro viene ricordato su questo dispositivo")}
-  else{clearTimeout(asT);try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
+  if(on){AS.files=null;asSave();sigPersist();if(!quiet)toast("💾 Il lavoro viene ricordato su questo dispositivo")}
+  else{clearTimeout(asT);try{await asWipe()}catch(e){}if(!quiet)toast("🕶 Modalità anonima: niente viene salvato qui, e il lavoro salvato è stato cancellato")}
 }
 function asUi(){
   const a=$("#anon");a.classList.toggle("on",!AS.on);document.documentElement.classList.toggle("anon-on",!AS.on);a.setAttribute("aria-pressed",String(!AS.on));
-  const t=$("#asTag");t.innerHTML=AS.on?"💾<span> salvato qui</span>":"🕶<span> anonima</span>";t.classList.toggle("anon-on",!AS.on);
-  t.title=AS.on?"Il lavoro è salvato su questo dispositivo per 7 giorni. Tocca per passare alla modalità anonima.":"Modalità anonima: niente viene salvato. Tocca per tornare a ricordare il lavoro.";
+  const t=$("#asTag"),oth=AS.on&&AS.other;t.innerHTML=oth?"⚠<span> non salvato</span>":AS.on?"💾<span> salvato qui</span>":"🕶<span> anonima</span>";t.classList.toggle("anon-on",!AS.on);
+  t.title=oth?AS_OTHER:AS.on?"Il lavoro è salvato su questo dispositivo per 7 giorni. Tocca per passare alla modalità anonima.":"Modalità anonima: niente viene salvato. Tocca per tornare a ricordare il lavoro.";
   const c=$("#asOn");if(c)c.checked=AS.on;
 }
-$("#anon").onclick=()=>asSetOn(!AS.on);$("#asTag").onclick=()=>asSetOn(!AS.on);
+$("#anon").onclick=()=>asSetOn(!AS.on);$("#asTag").onclick=()=>{if(AS.on&&AS.other)toast(AS_OTHER);else asSetOn(!AS.on)};
 $("#asOn").onchange=e=>asSetOn(e.target.checked);
-/* il salvataggio è attivo di base: nessun suggerimento da mostrare */
-function asHint(){}
+/* modalità anonima cambiata in un'altra scheda: vale anche qui */
+window.addEventListener("storage",e=>{if(e.key!=="pdfmix_anon")return;const on=e.newValue!=="1";if(on===AS.on)return;AS.on=on;AS.files=null;clearTimeout(asT);asUi();if(on)asSave()});
 async function asRestore(st){
-  const lost=[];let ok=0;
+  const lost=[],kept=new Set(),used=new Set((st.pages||[]).filter(p=>!p.blank).map(p=>p.src));
   for(let i=0;i<st.nsrc;i++){
+    if(!used.has(i)){sources[i]={name:"?",dead:true,buf:new ArrayBuffer(0)};continue}
     let f=null;try{f=await IDB.get("files",i)}catch(e){}
     let r=null;if(f&&f.buf){try{r=await openSource(f.name,f.buf,f.img)}catch(e){r=null}}
     if(!r||r.si!==i){if(r&&r.si!==i)sources.splice(r.si,1);while(sources.length<i)sources.push({name:"?",dead:true});sources[i]={name:(f&&f.name)||st.names[i]||"?",dead:true,buf:new ArrayBuffer(0)};lost.push(sources[i].name);continue}
-    ok++;
+    kept.add(i);
   }
   const live=si=>sources[si]&&!sources[si].dead;
   pages=(st.pages||[]).filter(p=>p.blank||live(p.src));
   uid=Math.max(st.uid||0,...pages.map(p=>p.id),0);rowDef=st.rowDef||0;sizes=st.sizes||[];hist=[];fut=[];
   if(st.fname)$("#fname").value=st.fname;
-  TB=st.TB||[];tbUid=st.tbUid||0;RD.clear();(st.RD||[]).forEach(([k,v])=>RD.set(k,v));
+  TB=st.TB||[];tbUid=st.tbUid||0;RD.clear();(st.RD||[]).forEach(([k,v])=>{const p=pages.find(p=>p.id===k);RD.set(k,p?v.map(r=>({...r,o:r.o??p.rot})):v)});
   SIG.items=(st.sig||[]).filter(it=>SIG.list.some(s=>s.id===it.sid));
   FV.clear();(st.FV||[]).forEach(([k,arr])=>FV.set(k,new Map(arr)));
   Object.assign(FM,st.FM||{});Object.assign(TX,st.TX||{});Object.assign(MD,st.MD||{});CMP.level=st.CMP||"none";
   if(st.WM){const w={...st.WM},img=w.img;delete w.img;Object.assign(WM,w);WM.cv=null;
     if(img){try{const im=new Image();await new Promise((a,b)=>{im.onload=a;im.onerror=b;im.src=img});const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);WM.cv=c}catch(e){WM.on=false}}
     else if(WM.kind==="image")WM.on=false}
-  AS.saved=0;render();
+  AS.files=kept;render();
   sources.forEach((S,si)=>{if(S.doc)tqAdd(S.doc,pages.filter(p=>!p.blank&&p.src===si))});
   toast(lost.length?`Ripreso il lavoro. Non recuperati: ${lost.join(", ")}`:`Ripreso il lavoro: ${pages.length} pagine ✦`);
 }
+/* una sola scheda alla volta salva il lavoro: chi arriva prima tiene il «lucchetto» finché resta aperta
+   (l'attesa serve quando si ricarica: la pagina vecchia lo lascia dopo un attimo) */
+function asLock(){
+  if(!navigator.locks)return Promise.resolve(true);
+  return new Promise(ok=>{
+    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),1500);
+    navigator.locks.request("pdfmix-lavoro",{signal:ac.signal},()=>{clearTimeout(t);ok(true);return new Promise(()=>{})}).catch(e=>ok(!e||e.name!=="AbortError"));
+  });
+}
+/* fine dell'attesa: da qui si può salvare e aggiungere file */
+function asRelease(){AS.hold=false;AS.go();asUi();if(pages.length)asSave()}
 async function asCheck(){
-  if(!AS.on||!window.indexedDB)return;
-  let st=null;try{st=await IDB.get("kv","state")}catch(e){return}
+  let ask=false;
+  try{
+    if(!await asLock()){AS.other=true;if(AS.on)toast(AS_OTHER);return}
+    if(AS.on&&window.indexedDB)ask=await asOffer();
+  }catch(e){}
+  finally{if(!ask)asRelease()}
+}
+/* propone di riprendere il lavoro salvato; true se la finestra è aperta e si aspetta la risposta */
+async function asOffer(){
+  let st=null;try{st=await Promise.race([IDB.get("kv","state"),new Promise((_,ko)=>setTimeout(ko,4000))])}catch(e){return false}
   /* se lo stato rapido (localStorage) è più recente, vale quello; i file restano quelli in IndexedDB */
   try{const q=JSON.parse(localStorage.getItem("pdfmix_state")||"null");if(q&&q.pages&&q.pages.length&&(!st||q.t>st.t)){if(st&&st.WM&&st.WM.img&&q.WM)q.WM.img=st.WM.img;st=q}}catch(e){}
-  if(!st||!st.pages||!st.pages.length)return;
-  if(Date.now()-st.t>AS_DAYS*864e5){try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}toast(`Il lavoro salvato più di ${AS_DAYS} giorni fa è stato cancellato`);return}
-  const d=new Date(st.t),files=st.names.length;
+  if(!st||!st.pages||!st.pages.length)return false;
+  if(Date.now()-st.t>AS_DAYS*864e5){try{await asWipe()}catch(e){}toast(`Il lavoro salvato più di ${AS_DAYS} giorni fa è stato cancellato`);return false}
+  const d=new Date(st.t),files=new Set(st.pages.filter(p=>!p.blank).map(p=>p.src)).size;
   $("#asrmsg").textContent=`Hai un lavoro salvato su questo dispositivo: ${st.pages.length} pagin${st.pages.length===1?"a":"e"} da ${files} file, del ${d.toLocaleDateString("it-IT")} alle ${d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}.`;
   $("#asr").classList.remove("hide");
-  $("#asrYes").onclick=async()=>{$("#asr").classList.add("hide");await asRestore(st)};
-  $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await IDB.clear("files");await IDB.put("kv","state",null);try{localStorage.removeItem("pdfmix_state")}catch(e){}}catch(e){}};
+  $("#asrYes").onclick=async()=>{$("#asr").classList.add("hide");try{await asRestore(st)}finally{asRelease()}};
+  $("#asrNo").onclick=async()=>{$("#asr").classList.add("hide");try{await asWipe()}catch(e){}finally{asRelease()}};
+  return true;
 }
 /* ---- interfaccia: telefono o computer (la scelta la fa js/early.js) ---- */
 const isPhone=()=>document.documentElement.classList.contains("ui-phone");
@@ -1122,8 +1189,8 @@ window.openPrivacy=()=>{privFill();$("#pr").classList.remove("hide");$("#prOk").
 /* avviso privacy: compare alla prima visita e di nuovo quando cambia la versione dell'app o dell'informativa.
    AD OGNI PUBBLICAZIONE SUL SITO PRINCIPALE aggiornare APP_VER (e APP_NEWS);
    quando cambia il testo dell'informativa aggiornare anche PRIV_VER (data mostrata nell'informativa). */
-const APP_VER="2026-12-08",APP_NEWS="📖 Leggi con voci locali e online, avviso e informativa privacy, termini d’uso.";
-const PRIV_VER="2026-12-08";
+const APP_VER="2026-12-22",APP_NEWS="🪶 Alleggerisci le pagine pesanti, oscuramento e salvataggio più sicuri.";
+const PRIV_VER="2026-12-22";
 const PBN="pdfmix_notice";
 const itDate=d=>{try{return new Date(d+"T12:00:00").toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})}catch(e){return d}};
 document.querySelectorAll("[data-priv-date]").forEach(x=>x.textContent=itDate(PRIV_VER));
@@ -1301,7 +1368,10 @@ async function sigApply(out,page,p,R){
   }
 }
 /*ENDSIGGEO*/
-function sigPersist(){try{localStorage.setItem("pdfmix_sigs",JSON.stringify(SIG.list.map(s=>({id:s.id,url:s.url}))));return true}catch(e){toast("⚠ Spazio del browser pieno: le firme restano solo finché non chiudi la pagina. Elimina qualche firma vecchia per salvarle.");return false}}
+/* in modalità anonima le firme nuove restano solo in memoria; dalle vecchie si può solo togliere */
+function sigPersist(){
+  if(!AS.on){try{const old=JSON.parse(localStorage.getItem("pdfmix_sigs")||"[]"),k=old.filter(o=>SIG.list.some(s=>s.id===o.id));if(k.length!==old.length)localStorage.setItem("pdfmix_sigs",JSON.stringify(k))}catch(e){}return true}
+  try{localStorage.setItem("pdfmix_sigs",JSON.stringify(SIG.list.map(s=>({id:s.id,url:s.url}))));return true}catch(e){toast("⚠ Spazio del browser pieno: le firme restano solo finché non chiudi la pagina. Elimina qualche firma vecchia per salvarle.");return false}}
 function sigLoad(){
   let a=[];try{a=JSON.parse(localStorage.getItem("pdfmix_sigs")||"[]")}catch(e){}
   for(const o of a){const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);SIG.list.push({id:o.id,cv:c,ar:c.width/c.height,url:o.url});renderSigs()};im.src=o.url}
@@ -1389,7 +1459,7 @@ $("#spSave").onclick=()=>{
   const src=SP.mode==="img"?SP.imgc:spc(),c=src&&sigCrop(src);
   if(!c){toast("Prima crea la firma");return}
   SIG.list.push({id:"s"+Date.now().toString(36),cv:c,ar:c.width/c.height,url:c.toDataURL("image/png")});
-  const ok=sigPersist();renderSigs();closeSp();if(ok)toast("Firma salvata ✦");
+  const ok=sigPersist();renderSigs();closeSp();if(ok)toast(AS.on?"Firma salvata ✦":"Firma pronta. In modalità anonima non viene salvata: sparisce quando chiudi");
 };
 $("#sigNew").onclick=openSp;$("#plNew").onclick=openSp;
 $("#sigl").addEventListener("click",e=>{

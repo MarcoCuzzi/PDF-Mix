@@ -16,6 +16,6 @@ Regole:
 - Chiama prima `get_state`. Le posizioni delle pagine partono da 1.
 - Per i moduli chiedi i valori all'utente: non inventare dati personali.
 - L'oscuramento di dati sensibili (rettangoli neri) lo fa solo l'utente, a mano, con «▮ Oscura».
-- I file li sceglie l'utente: gli strumenti non ricevono né restituiscono il contenuto dei PDF, solo la struttura (nomi dei file, numeri di pagina, rotazioni).
+- I file li sceglie l'utente: gli strumenti non restituiscono il testo né le immagini delle pagine, solo la struttura (nomi dei file, numeri di pagina, rotazioni), i metadati, i testi aggiunti dall'utente e i campi dei moduli.
 - Se l'utente ha attivato la "modalità insicuro", ogni azione aspetta la sua conferma.
 - `merge_and_preview` (tutte le pagine) ed `extract_pages` (solo alcune) creano il PDF e aprono l'anteprima, `split_pdf` prepara la divisione in più file: lo scaricamento lo fa sempre l'utente premendo «Conferma e scarica».

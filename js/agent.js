@@ -3,7 +3,8 @@
    - WebMCP (navigator.modelContext), lo standard in arrivo nei browser per gli agenti;
    - window.pdfmix, per gli agenti che possono eseguire JavaScript nella pagina.
    Regole: i file restano nel browser; gli strumenti restituiscono solo informazioni
-   sulla struttura (nomi, numeri di pagina, rotazioni), mai il contenuto delle pagine.
+   sulla struttura (nomi, numeri di pagina, rotazioni), i metadati, i testi aggiunti e i campi dei moduli:
+   mai il testo o le immagini delle pagine.
    Le azioni passano da guard(): in modalità insicuro l'utente deve confermarle.
    Lo scaricamento del PDF finale resta sempre un clic dell'utente nell'anteprima. */
 (()=>{
@@ -21,7 +22,7 @@ const run=(msg,fn,done,data)=>{const wait=unsure();guard("🤖 Richiesta di un a
 function state(){
   return{
     pages:pages.map((p,i)=>({position:i+1,blank:!!p.blank,file:p.blank?null:sources[p.src].name,from_image:!p.blank&&!!sources[p.src].img,file_page:p.blank?null:p.n,rotation:p.rot,selected:SEL.has(p.id),watermark:wmHit(i),signature:sigHit(p),texts:TB.filter(t=>t.pid===p.id).map(t=>t.t),redacted:(RD.get(p.id)||[]).length>0,lightened:p.lite?{hi:"light",mid:"medium",lo:"strong"}[p.lite]+(p.gray?"+gray":""):null})),
-    files:sources.map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
+    files:sources.filter(s=>!s.dead).map(s=>({name:s.name,kind:s.img?"image":"pdf",pages:s.lib?s.lib.getPageCount():(s.doc?s.doc.numPages:null),protected:!!s.enc})),
     output_name:$("#fname").value,
     watermark:{enabled:WM.on,kind:WM.kind,text:WM.kind==="text"?WM.text:null,mode:WM.mode,color:WM.color,size:WM.size,transparency:WM.trans,angle:WM.angle,pages:WM.scope==="all"?"all":WM.range},
     page_numbers:TX.pn?{position:TX.pos,format:TX.fmt,from_page:TX.from,start_number:TX.start}:null,
@@ -125,7 +126,7 @@ const T=[
 {name:"get_metadata",
  description:"List the hidden information inside each loaded file (title, author, subject, keywords, creating program, dates, XMP, number of notes/links) and the settings for the final PDF. Useful before sharing a document. Redaction (black boxes) is only done by the user by hand, with the «▮ Oscura» button.",
  inputSchema:{type:"object",properties:{}},
- execute:async()=>ok("Informazioni nascoste nei file e impostazioni del PDF finale:",{files:sources.map(S=>({name:S.name,metadata:fileMeta(S)})),output:{clean:MD.clean,title:MD.title,author:MD.author},note:"Il PDF finale non riporta mai autore, titolo, date e programmi dei file originali."})},
+ execute:async()=>ok("Informazioni nascoste nei file e impostazioni del PDF finale:",{files:sources.filter(S=>!S.dead).map(S=>({name:S.name,metadata:fileMeta(S)})),output:{clean:MD.clean,title:MD.title,author:MD.author},note:"Il PDF finale non riporta mai autore, titolo, date e programmi dei file originali."})},
 
 {name:"set_output_metadata",
  description:"Set the hidden information of the final PDF. clean:true writes no date and no program name; title and author are written only if given (empty string removes them).",
@@ -135,8 +136,9 @@ const T=[
 {name:"add_text",
  description:"Write a short text on a page of the final PDF (like filling a printed form by hand). x and y are the top-left corner as fractions of the page as seen (0,0 = top left; 0.5 = middle). Special texts: '✓' and '✗' draw a check or a cross, 'today' writes today's date. The user can move it later with «T Testo».",
  inputSchema:{type:"object",properties:{position:{type:"integer",minimum:1},text:{type:"string",minLength:1,maxLength:200},x:{type:"number",minimum:0,maximum:1},y:{type:"number",minimum:0,maximum:1},size:{type:"integer",minimum:6,maximum:40},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}},required:["position","text","x","y"]},
- execute:async(a)=>{try{needPages();const i=pos(a.position),t=a.text==="today"?new Date().toLocaleDateString("it-IT"):a.text;
-  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{TB.push({id:++tbUid,pid:pages[i].id,x:a.x,y:a.y,t,size:a.size||12,color:a.color||"#111111"});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
+ execute:async(a)=>{try{needPages();const i=pos(a.position),t=a.text==="today"?new Date().toLocaleDateString("it-IT"):String(a.text??"").slice(0,200),f=v=>Math.min(1,Math.max(0,+v||0)),size=Math.min(40,Math.max(6,+a.size||12)),color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:"#111111";
+  if(!t.trim())throw new Error("testo vuoto");
+  return run(`Scrivi «${t}» sulla pagina ${i+1}`,()=>{TB.push({id:++tbUid,pid:pages[i].id,x:f(a.x),y:f(a.y),t,size,color});render()},`Testo «${t}» aggiunto sulla pagina ${i+1}.`)}catch(e){return fail(e.message)}}},
 
 {name:"list_form_fields",
  description:"List the fillable form fields in the loaded PDFs: file, field name, type (text, checkbox, choice, radio), current value, options, read-only. Use it before fill_form_fields. Ask the user for the values: do not invent personal data.",

@@ -23,7 +23,7 @@ async function origSize(p){
 async function liteSize(p,lv,gray){
   const k=`${p.src}:${p.n}:${p.rot}:${lv}:${gray?1:0}`;if(ESZ.has(k))return ESZ.get(k);
   const S=sources[p.src];let n=null;
-  try{if(S.doc){const{c}=await liteCanvas(S,p,RD.get(p.id),lv,gray);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",LITE[lv].q));n=b.size+700;c.width=c.height=0}}catch(e){}
+  try{if(S.doc){const{c}=await liteCanvas(S.doc,p,rdRects(p),lv,gray);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",LITE[lv].q));n=b.size+700;c.width=c.height=0}}catch(e){}
   ESZ.set(k,n);return n;
 }
 

@@ -6,7 +6,7 @@
    Non serve cambiare numeri di versione a ogni aggiornamento. Nessun PDF passa di qui:
    i file dell'utente non vengono mai salvati nella cache. */
 const CACHE="pdfmix-app";
-const CORE=["./","index.html","manifest.webmanifest","css/style.css","css/phone.css","css/desktop.css",
+const CORE=["./","manifest.webmanifest","css/style.css","css/phone.css","css/desktop.css",
   "js/early.js","js/app.js","js/reader.js","js/lite.js","js/ocr-worker.js","js/agent.js","lib/pdf-lib.min.js","lib/pdf-3.11.174.min.js","lib/pdf.worker-3.11.174.min.js",
   "fonts/caveat-600.woff2","fonts/caveat-700.woff2","fonts/spacemono-400.woff2","fonts/spacemono-700.woff2",
   "icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","icons/favicon.svg","llms.txt"];
@@ -25,9 +25,10 @@ self.addEventListener("fetch",e=>{
     e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return res})));
     return;
   }
-  const key=r.mode==="navigate"?"index.html":r;
+  /* solo la pagina dell'app si salva come "./": altri indirizzi aperti nel browser (llms.txt, README…) non la sostituiscono */
+  const nav=r.mode==="navigate",home=nav&&/\/(index\.html)?$/.test(u.pathname),key=home?"./":r;
   e.respondWith(fetch(r,{cache:"no-cache"}).then(res=>{
-    if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(key,cp))}
+    if(res.ok&&!res.redirected&&(home||!nav)){const cp=res.clone();caches.open(CACHE).then(c=>c.put(key,cp))}
     return res;
-  }).catch(()=>caches.match(key,{ignoreSearch:true}).then(hit=>hit||caches.match("index.html"))));
+  }).catch(()=>caches.match(key,{ignoreSearch:true}).then(hit=>hit||(nav?caches.match("./"):undefined)||Response.error())));
 });
