@@ -69,9 +69,8 @@ window.openPrivacy = () => {
 /* avviso privacy: compare alla prima visita e di nuovo quando cambia la versione dell'app o dell'informativa.
    AD OGNI PUBBLICAZIONE SUL SITO PRINCIPALE aggiornare APP_VER (e APP_NEWS);
    quando cambia il testo dell'informativa aggiornare anche PRIV_VER (data mostrata nell'informativa). */
-const APP_VER = "2026-12-22",
-  APP_NEWS =
-    "🪶 Alleggerisci le pagine pesanti, OCR in inglese, «Indietro» completo, oscuramento e salvataggio più sicuri.";
+const APP_VER = "2026-12-29",
+  APP_NEWS = "📖 Leggi: testo delle scansioni più pulito e lettura ad alta voce più scorrevole.";
 const PRIV_VER = "2026-12-22";
 const NOTICE_KEY = "pdfmix_notice";
 const itDate = d => {

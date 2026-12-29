@@ -516,6 +516,116 @@ for (const [file, images] of [
     expect(await p.evaluate(async () => JSON.stringify(await database.get("kv", "state")))).not.toContain("ciao");
   });
 
+/* scansione sporca: testo con granelli, bordo scuro e riga verticale */
+test("Leggi: i granelli di una scansione non diventano punteggiatura", async ({ context }) => {
+  test.setTimeout(120000);
+  const p = await open(context);
+  const jpg = await p.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 1240;
+    c.height = 900;
+    const x = c.getContext("2d");
+    x.fillStyle = "#f4f4f4";
+    x.fillRect(0, 0, 1240, 900);
+    x.fillStyle = "#222";
+    x.font = "36px serif";
+    [
+      "The city was slowly waking up; the sun rose",
+      "behind the hills, and the streets were empty.",
+      "Mark walked to the station with a bag."
+    ].forEach((t, i) => x.fillText(t, 110, 150 + i * 62));
+    x.fillText("He thought about the journey - a long one.", 110, 460);
+    let s = 7;
+    const r = n => (s = (s * 16807) % 2147483647) % n;
+    x.fillStyle = "#444";
+    for (let i = 0; i < 260; i++) {
+      x.beginPath();
+      x.arc(r(1240), r(900), 1 + r(3), 0, 7);
+      x.fill();
+    }
+    x.fillRect(0, 0, 24, 900);
+    x.fillRect(62, 0, 2, 900);
+    const b = await new Promise(k => c.toBlob(k, "image/jpeg", 0.8));
+    return [...new Uint8Array(await b.arrayBuffer())];
+  });
+  await p.setInputFiles(FILE, { name: "sporca.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpg) });
+  await expect.poll(() => p.evaluate(() => pages.length)).toBe(1);
+  await p.click("#lrbtn");
+  await p.selectOption("#lrOcrL", "eng");
+  await p.click("#lrOcrGo");
+  await expect(p.locator("#lrProg")).toContainText("✓", { timeout: 90000 });
+  const t = await p.locator("#lrText section").innerText();
+  expect(t).toContain("waking up; the sun"); /* la punteggiatura vera resta */
+  /* e resta anche ogni parola, comprese quelle corte e basse */
+  const words = t.toLowerCase().match(/[a-z]+/g);
+  for (const w of "the city was slowly waking up the sun rose behind the hills and the streets were empty to the station with a bag he thought about the journey a long one".split(
+    " "
+  ))
+    expect(words, "manca: " + w).toContain(w);
+  expect(t).toMatch(/behind the hills,\s+and/);
+  expect(t.replace(/^.*riconosciuto/, "").match(/(^|\s)[^\p{L}\p{N}\s-]+(?=\s|$)/gu)).toBeNull();
+});
+
+test("Leggi: la voce salta i simboli e segue la lingua anche se la pagina viene tradotta", async ({ context }) => {
+  await context.addInitScript(() => {
+    window.said = [];
+    const V = [
+      ["Elsa", "it-IT"],
+      ["Zira", "en-US"]
+    ].map(([name, lang]) => ({ name, lang, localService: true, voiceURI: name }));
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => V,
+        cancel() {},
+        addEventListener() {},
+        speak(u) {
+          said.push([u.voice.name, u.text]);
+          setTimeout(() => u.onend(), 5);
+        }
+      }
+    });
+    window.SpeechSynthesisUtterance = function (text) {
+      this.text = text;
+    };
+  });
+  const p = await open(context);
+  const pdf = await p.evaluate(async () => {
+    const d = await PDFLib.PDFDocument.create(),
+      g = d.addPage([595, 842]);
+    [
+      "La citta si svegliava e il sole era sopra le colline. Marco",
+      "camminava verso la stazione con una borsa ; * | era felice.",
+      "",
+      "Indice ............................ 12"
+    ].forEach((t, i) => t && g.drawText(t, { x: 50, y: 760 - i * 20, size: 12 }));
+    return [...(await d.save())];
+  });
+  await p.setInputFiles(FILE, { name: "testo.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) });
+  await expect.poll(() => p.evaluate(() => pages.length)).toBe(1);
+  await p.click("#lrbtn");
+  await expect(p.locator("#lrText .s").first()).toBeVisible();
+  const listen = async () => {
+    await p.evaluate(() => (said.length = 0));
+    await p.click("#lrPlay");
+    await expect(p.locator("#lrPlay")).toHaveText("▶ Ascolta");
+    return p.evaluate(() => said);
+  };
+  let said = await listen();
+  expect(said.every(s => s[0] === "Elsa")).toBe(true);
+  expect(said.map(s => s[1]).join(" ")).not.toMatch(/[*|]|\.{3}|\s;/);
+  expect(said.map(s => s[1]).join(" ")).toContain("Indice 12");
+  /* come fa la traduzione di Chrome: cambia il testo dentro gli elementi */
+  await p.evaluate(() => {
+    const en = "The city was waking up and the sun was over the hills. Mark was at the station with a bag.";
+    document
+      .querySelectorAll("#lrText .s")
+      .forEach((s, i) => (s.innerHTML = "<font><font>" + (i ? "The end." : en) + "</font></font>"));
+  });
+  said = await listen();
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.every(s => s[0] === "Zira")).toBe(true);
+});
+
 /* giro completo: ogni finestra si apre e si chiude senza errori, con filigrana, numeri e intestazione nel PDF */
 for (const phone of [false, true])
   test("tutte le finestre si aprono e si chiudono" + (phone ? " (telefono)" : ""), async ({ browser }) => {

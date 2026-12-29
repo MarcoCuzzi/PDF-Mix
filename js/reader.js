@@ -12,8 +12,22 @@
   const keyOf = p => `${p.src}:${p.n}:${p.rot}`;
 
   /* ricompone le righe in paragrafi: unisce le parole spezzate col trattino e le righe dello stesso paragrafo */
+  const BULLET = /^[•●▪■◦‣]\s/;
+  /* toglie da una riga i caratteri che non sono testo: invisibili, simboli di font speciali, puntini degli indici */
+  function cleanLine(l) {
+    return l
+      .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, "")
+      .replace(/[\uFB00-\uFB06]/g, c => c.normalize("NFKC"))
+      .replace(/^\s*[\uE000-\uF8FF]\s*/, "• ")
+      .replace(/[\uE000-\uF8FF]/g, " ")
+      .replace(/(?:\s*[.·_…]){5,}/g, " … ")
+      .replace(/\s+([,;.])(?=\s|$)/g, "$1")
+      .replace(/([,;])(?:\s*[,;])+/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
   function tidy(lines) {
-    const L = lines.map(l => l.replace(/\s+/g, " ").trim());
+    const L = lines.map(cleanLine);
     const max = Math.max(1, ...L.map(l => l.length));
     const paras = [];
     let cur = "",
@@ -29,6 +43,10 @@
         cur = "";
       }
       gap = false;
+      if (cur && BULLET.test(l)) {
+        paras.push(cur);
+        cur = "";
+      }
       if (!cur) cur = l;
       else if (/[A-Za-zÀ-ÿ]-$/.test(cur) && /^[a-zà-ÿ]/.test(l)) cur = cur.slice(0, -1) + l;
       else cur += " " + l;
@@ -170,14 +188,13 @@
     const head = `<h4>Pagina ${i + 1}${r.kind === "ocr" ? ' <small title="Testo riconosciuto dall’immagine: può contenere errori">· riconosciuto</small>' : ""}</h4>`;
     if (r.kind === "blank") return head + `<p class="lrnote">Pagina bianca.</p>`;
     if (!r.text.trim()) return head + `<p class="lrnote">Nessun testo trovato.</p>`;
-    const pl = detLang(r.text);
     return (
       head +
       r.text
         .split(/\n{2,}/)
         .map(
           par =>
-            `<p data-l="${par.length > 60 ? detLang(par, pl) : pl}">${splitSent(par)
+            `<p>${splitSent(par)
               .map(s => `<span class="s">${escapeHtml(s)}</span>`)
               .join(" ")}</p>`
         )
@@ -249,7 +266,7 @@
   /* scelta della lingua delle scansioni, con il pulsante per avviare (o rifare) il riconoscimento */
   function ocrBar(text, label, ix, tok) {
     prog(
-      `${text} <label>Lingua delle scansioni <select id="lrOcrL">${Object.entries(OLANG)
+      `${text} <label>Il documento è scritto in <select id="lrOcrL">${Object.entries(OLANG)
         .map(([k, v]) => `<option value="${k}"${k === ocrLang ? " selected" : ""}>${v}</option>`)
         .join("")}</select></label> <button class="btn cool" id="lrOcrGo">${label}</button>`
     );
@@ -265,7 +282,7 @@
   }
   function ocrAsk(need, tok) {
     ocrBar(
-      `<b>${need.length} pagin${need.length === 1 ? "a è un’immagine" : "e sono immagini"}</b> (scansioni o foto). Per leggerle serve il riconoscimento del testo: da 7 a 14 MB da scaricare una volta sola, secondo la lingua, poi funziona anche senza internet. Tutto resta sul tuo dispositivo.`,
+      `<b>${need.length} pagin${need.length === 1 ? "a è un’immagine" : "e sono immagini"}</b> (scansioni o foto). Per leggerle serve il riconoscimento del testo: da 7 a 14 MB da scaricare una volta sola, secondo la lingua, poi funziona anche senza internet. Tutto resta sul tuo dispositivo. Scegli la lingua in cui è scritto: il testo non viene tradotto.`,
       "🔍 Riconosci il testo",
       need,
       tok
@@ -576,6 +593,19 @@
    la frase evidenziata segue la voce quando il browser lo comunica (eventi «boundary») */
   const TTS = { on: false, i: 0, u: null };
   const spans = () => [...$("#lrText").querySelectorAll(".s")];
+  /* lingua di un paragrafo, dal testo che si vede adesso: se il browser ha tradotto la pagina, è quella della traduzione */
+  function paraLang(par) {
+    const page = detLang(par.closest("section").textContent);
+    return par.textContent.length > 60 ? detLang(par.textContent, page) : page;
+  }
+  /* testo da pronunciare: senza i simboli che la voce leggerebbe ad alta voce o che la farebbero inciampare */
+  function spoken(t) {
+    return t
+      .replace(/[•●▪■◦‣*|¦_#~^`<>{}[\]\\]+/g, " ")
+      .replace(/(^|\s)[^\p{L}\p{N}\s&%€$£+=]+(?=\s|$)/gu, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
   function ttsMark(k) {
     const all = spans();
     all.forEach(s => s.classList.remove("now"));
@@ -607,15 +637,21 @@
       grp.push(all[k]);
       len += all[k].textContent.length + 1;
     }
-    const l = VS.lang === "auto" ? par.dataset.l || "it" : VS.lang,
+    const l = VS.lang === "auto" ? paraLang(par) : VS.lang,
       v = voiceFor(l);
     let text = "";
     const starts = [];
     for (const g of grp) {
       starts.push(text.length);
-      text += g.textContent + " ";
+      const t = spoken(g.textContent);
+      if (t) text += t + " ";
     }
     const base = TTS.i;
+    if (!text) {
+      TTS.i = base + grp.length;
+      ttsNext();
+      return;
+    }
     ttsMark(base);
     const u = new SpeechSynthesisUtterance(text.trim());
     u.lang = l === "en" ? "en-US" : "it-IT";
